@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -67,6 +67,7 @@ export default function PagosPage() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [q, setQ] = useState(""); // búsqueda ya "asentada" (con retraso al escribir) que se manda al servidor
+  const qAsentada = useRef(""); // lo mismo que q, para saber si el texto REALMENTE cambió
 
   const [modalAbierto, setModalAbierto] = useState(false);
   const [facturaParaPago, setFacturaParaPago] =
@@ -110,7 +111,12 @@ export default function PagosPage() {
   // Espera 400 ms después de la última tecla antes de consultar el historial al servidor.
   useEffect(() => {
     const t = setTimeout(() => {
-      setQ(searchTerm.trim());
+      const nueva = searchTerm.trim();
+      // Si el texto no cambió (p. ej. al abrir la pantalla) no se toca la página: antes, 400 ms después de abrir, la
+      // pantalla volvía sola a la página 1 aunque el usuario ya hubiera pasado a la siguiente.
+      if (nueva === qAsentada.current) return;
+      qAsentada.current = nueva;
+      setQ(nueva);
       setPagina(0);
     }, 400);
     return () => clearTimeout(t);

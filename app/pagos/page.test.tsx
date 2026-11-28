@@ -101,6 +101,20 @@ describe("Pantalla de Pagos", () => {
     await waitFor(() => expect(h.pagosPagina).toHaveBeenLastCalledWith({ q: "", pagina: 0, tamano: 20 }));
   });
 
+  it("pasar a la página siguiente nada más abrir NO se deshace solo cuando vence la espera de la búsqueda", async () => {
+    const usuario = userEvent.setup();
+    render(<PagosPage />);
+    await aparece("F-101");
+
+    h.pagosPagina.mockResolvedValue(pagina([pago(21, "F-121")], 45, 3, 1));
+    await usuario.click(screen.getByRole("button", { name: /Siguiente/ }));
+    expect(await aparece("F-121")).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 700)); // vence la espera de 400 ms de la búsqueda
+    expect(h.pagosPagina).toHaveBeenLastCalledWith({ q: "", pagina: 1, tamano: 20 });
+    expect(screen.getByText(/Mostrando 21–40 de 45 pagos/)).toBeInTheDocument();
+  });
+
   it("en la última página 'Siguiente' está desactivado", async () => {
     h.pagosPagina.mockResolvedValue(pagina([pago(1, "F-101")], 1, 1));
     render(<PagosPage />);

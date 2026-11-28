@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -79,6 +79,7 @@ export default function FacturasPage() {
   const [expandedFacturas, setExpandedFacturas] = useState<number[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [q, setQ] = useState(""); // búsqueda ya "asentada" (con retraso al escribir)
+  const qAsentada = useRef(""); // lo mismo que q, para saber si el texto REALMENTE cambió
   const [estadoFiltro, setEstadoFiltro] = useState("TODOS");
   const [conceptoFiltro, setConceptoFiltro] = useState("TODOS");
   const [desde, setDesde] = useState("");
@@ -104,7 +105,11 @@ export default function FacturasPage() {
   // Espera 400 ms después de la última tecla antes de consultar al servidor.
   useEffect(() => {
     const t = setTimeout(() => {
-      setQ(busqueda.trim());
+      const nueva = busqueda.trim();
+      // Solo si el texto cambió de verdad: ver la misma corrección en app/pagos/page.tsx.
+      if (nueva === qAsentada.current) return;
+      qAsentada.current = nueva;
+      setQ(nueva);
       setPagina(0);
     }, 400);
     return () => clearTimeout(t);

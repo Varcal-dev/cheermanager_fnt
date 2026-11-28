@@ -58,3 +58,33 @@ jobs:
         run: npm run lint -- --max-warnings 144
       - name: Pruebas
         run: npm test
+
+  # TST-01 / 7b: pruebas de extremo a extremo. Navegador real (Chromium) contra la aplicación compilada; la API se simula
+  # en el propio navegador (e2e/helpers/api.ts), así que no hace falta backend.
+  e2e:
+    name: Pruebas E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Instalar Chromium de Playwright
+        run: npx playwright install --with-deps chromium
+      # playwright.config.ts compila la aplicación (next build) y la arranca (next start) antes de las pruebas.
+      - name: Pruebas E2E
+        run: npm run e2e
+      - name: Guardar informe y trazas si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
