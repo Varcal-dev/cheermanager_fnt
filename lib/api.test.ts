@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  CODIGO_CAMBIO_CLAVE,
   TOKEN_KEY,
   api,
   clearAuthToken,
@@ -211,6 +212,44 @@ describe("interceptores de la API", () => {
         fallar401();
         await expect(api.post(url, {})).rejects.toBeTruthy();
         expect(getAuthToken()).toBe(token);
+      }
+    });
+  });
+
+  describe("403 por clave pendiente de cambio", () => {
+    const fallar403 = (data: unknown) => {
+      api.defaults.adapter = async (config) => {
+        throw new AxiosError("prohibido", "ERR_BAD_REQUEST", config, null, {
+          status: 403, data, statusText: "Forbidden", headers: {}, config,
+        });
+      };
+    };
+    const navegaciones = () => {
+      const espia = vi.spyOn(console, "error").mockImplementation(() => {});
+      return () => espia.mock.calls.filter((c) => String(c[0]).includes("Not implemented: navigation")).length;
+    };
+
+    async function pedir(pantalla: string, data: unknown) {
+      const contar = navegaciones();
+      window.history.pushState({}, "", pantalla);
+      setAuthToken(jwt({ exp: enMinutos(50) }));
+      fallar403(data);
+      await expect(api.get("/api/deportistas")).rejects.toBeTruthy();
+      return contar();
+    }
+
+    it("manda a /cambiar-password sin cerrar la sesión", async () => {
+      expect(await pedir("/pagos", { code: CODIGO_CAMBIO_CLAVE })).toBe(1);
+      expect(getAuthToken()).not.toBeNull();
+    });
+
+    it("un 403 de permisos o de plan no redirige", async () => {
+      expect(await pedir("/pagos", { code: "FUNCION_NO_INCLUIDA" })).toBe(0);
+    });
+
+    it("no interrumpe en la propia pantalla de cambio ni en las que no piden sesión", async () => {
+      for (const pantalla of ["/cambiar-password", "/login", "/unete"]) {
+        expect(await pedir(pantalla, { code: CODIGO_CAMBIO_CLAVE })).toBe(0);
       }
     });
   });

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { Usuario } from "@/app/usuarios/types";
+import { datosSoporte } from "@/lib/api";
 
 interface Props {
   usuario: Usuario;
@@ -33,7 +34,10 @@ export default function UsuarioFila({
   onEliminar,
 }: Props) {
   const puedeModificar = permissions.includes("modificar_usuario");
-  const puedeRestablecer = permissions.includes("restablecer_clave_usuario");
+  // Nadie se genera una clave temporal a sí mismo (el back lo rechaza). En soporte, la fila "propia" es la del
+  // administrador del club y quien actúa es el superadmin.
+  const puedeRestablecer =
+    permissions.includes("restablecer_clave_usuario") && (!esUsuarioActual || datosSoporte() !== null);
   const puedeEliminar = permissions.includes("eliminar_usuario");
 
   return (

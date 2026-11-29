@@ -132,9 +132,24 @@ const AUTH_URLS_SIN_LOGOUT = [
   "/api/reset-password",
 ];
 
+/** `code` del 403 que devuelve el back mientras el usuario no cambie su clave (temporal o asignada). */
+export const CODIGO_CAMBIO_CLAVE = "CAMBIO_PASSWORD_REQUERIDO";
+// Pantallas que se usan sin sesión (o la propia de cambio): ahí no se interrumpe al usuario.
+const PANTALLAS_SIN_REDIRIGIR_A_CAMBIO = ["/cambiar-password", "/login", "/recuperar-password", "/reset-password", "/unete"];
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // Pasa si un administrador restablece la clave con la sesión abierta: la app aún no lo sabe. Se recarga en la
+    // pantalla de cambio, que vuelve a leer el usuario.
+    if (
+      typeof window !== "undefined" &&
+      error?.response?.status === 403 &&
+      error.response.data?.code === CODIGO_CAMBIO_CLAVE &&
+      !PANTALLAS_SIN_REDIRIGIR_A_CAMBIO.some((p) => window.location.pathname.startsWith(p))
+    ) {
+      window.location.href = "/cambiar-password";
+    }
     if (typeof window !== "undefined" && error?.response?.status === 401) {
       const url: string = typeof error.config?.url === "string" ? error.config.url : "";
       const esEndpointAuth = AUTH_URLS_SIN_LOGOUT.some((u) => url.includes(u));

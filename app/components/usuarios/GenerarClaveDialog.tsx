@@ -35,7 +35,7 @@ export default function GenerarClaveDialog({ usuario, onClose, onGenerada }: Pro
           <DialogTitle>Generar clave temporal</DialogTitle>
           <DialogDescription>
             Se creará una clave nueva para {usuario?.username}, que reemplaza la actual y desbloquea la cuenta.
-            Deberá cambiarla al iniciar sesión. Las sesiones ya abiertas siguen válidas hasta que venza su token.
+            Deberá cambiarla al iniciar sesión. Si tiene sesiones abiertas, solo podrá usarlas para cambiarla.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

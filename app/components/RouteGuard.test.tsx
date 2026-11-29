@@ -7,9 +7,12 @@ const h = vi.hoisted(() => ({
   sesion: {} as Record<string, unknown>,
   pathname: "/pagos",
   funcion: undefined as unknown,
+  replace: vi.fn(),
 }));
 vi.mock("@/context/UserContext", () => ({ useUser: () => h.sesion }));
-vi.mock("next/navigation", () => ({ usePathname: () => h.pathname, useRouter: () => ({ push: vi.fn() }) }));
+// El router es siempre el mismo objeto, como el de Next: si cambiara en cada render, el efecto se repetiría.
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: (ruta: string) => h.replace(ruta) }));
+vi.mock("next/navigation", () => ({ usePathname: () => h.pathname, useRouter: () => router }));
 vi.mock("@/app/lib/funciones", () => ({ useFunciones: () => ({ info: () => h.funcion }) }));
 
 const funcion = (extra: Partial<InfoFuncion> = {}): InfoFuncion => ({
@@ -26,6 +29,7 @@ function montar() {
 }
 
 beforeEach(() => {
+  h.replace.mockReset();
   h.pathname = "/pagos";
   h.funcion = undefined;
   h.sesion = {
@@ -54,18 +58,14 @@ describe("RouteGuard: permiso del rol", () => {
     expect(screen.getByRole("heading", { name: /No tienes acceso/ })).toBeInTheDocument();
   });
 
-  it("no decide nada mientras carga, sin sesión, con clave por cambiar o términos pendientes (lo resuelve ProtectedRoute)", () => {
-    for (const extra of [
-      { loading: true },
-      { user: null },
-      { user: { id: 1, requiereCambioPassword: true } },
-      { legalPendiente: true },
-    ]) {
+  it("no decide nada mientras carga, sin sesión o con términos pendientes (lo resuelve ProtectedRoute)", () => {
+    for (const extra of [{ loading: true }, { user: null }, { legalPendiente: true }]) {
       h.sesion = { ...h.sesion, permissions: [], ...extra };
       const { unmount } = montar();
       expect(screen.getByText("PANTALLA")).toBeInTheDocument();
       unmount();
     }
+    expect(h.replace).not.toHaveBeenCalled();
   });
 
   it("una ruta que no está en el menú no se bloquea aquí", () => {
@@ -79,6 +79,31 @@ describe("RouteGuard: permiso del rol", () => {
     h.sesion = { ...h.sesion, esPlataforma: true, permissions: [] };
     montar();
     expect(screen.getByText("PANTALLA")).toBeInTheDocument();
+  });
+});
+
+describe("RouteGuard: clave pendiente de cambio", () => {
+  const pendiente = { id: 1, requiereCambioPassword: true };
+
+  it("manda a /cambiar-password y NO monta la pantalla", () => {
+    h.sesion = { ...h.sesion, user: pendiente };
+    montar();
+    expect(h.replace).toHaveBeenCalledWith("/cambiar-password");
+    expect(screen.queryByText("PANTALLA")).not.toBeInTheDocument();
+  });
+
+  it("también en rutas fuera del menú y con los términos pendientes", () => {
+    h.pathname = "/no-existe";
+    h.sesion = { ...h.sesion, user: pendiente, legalPendiente: true };
+    montar();
+    expect(h.replace).toHaveBeenCalledWith("/cambiar-password");
+    expect(screen.queryByText("PANTALLA")).not.toBeInTheDocument();
+  });
+
+  it("mientras la sesión carga todavía no redirige", () => {
+    h.sesion = { ...h.sesion, user: pendiente, loading: true };
+    montar();
+    expect(h.replace).not.toHaveBeenCalled();
   });
 });
 

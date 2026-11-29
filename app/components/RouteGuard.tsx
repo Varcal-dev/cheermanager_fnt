@@ -1,8 +1,9 @@
 "use client";
 
 import type React from "react";
+import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Eye, Lock, ShieldOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/context/UserContext";
@@ -17,16 +18,27 @@ import { descripcionPlan } from "./plan-lock";
 //   - Función que el plan no trae y que bloquea la pantalla entera -> pantalla con el candado y el plan que la habilita.
 //   - Función solo de escritura (p. ej. roles personalizados) o en solo lectura tras bajar de plan -> la pantalla
 //     se muestra, con un aviso arriba.
+//   - Clave pendiente de cambio (temporal o asignada por un administrador) -> a /cambiar-password sin montar la
+//     pantalla (el back igual responde 403 CAMBIO_PASSWORD_REQUERIDO).
 // Si aún no se sabe el plan (o falló la consulta) no se bloquea nada: decide el back.
 // -----------------------------------------------------------------------------
 
 export default function RouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, permissions, loading, esPlataforma, legalPendiente } = useUser();
   const { info } = useFunciones();
+  const debeCambiarClave = !loading && !!user?.requiereCambioPassword;
 
-  // Sin sesión, con cambio de clave o términos pendientes: lo resuelve el ProtectedRoute de cada página (redirige).
-  if (loading || !user || user.requiereCambioPassword || legalPendiente) return <>{children}</>;
+  // Se decide aquí y no en cada página: así cubre TODAS, también las que no usan ProtectedRoute y las futuras.
+  useEffect(() => {
+    if (debeCambiarClave) router.replace("/cambiar-password");
+  }, [debeCambiarClave, router]);
+
+  if (debeCambiarClave) return <p>Cargando...</p>;
+
+  // Sin sesión o con términos pendientes: lo resuelve el ProtectedRoute de cada página (redirige).
+  if (loading || !user || legalPendiente) return <>{children}</>;
 
   const ruta = resolverRuta(pathname, esPlataforma);
   if (!ruta) return <>{children}</>;

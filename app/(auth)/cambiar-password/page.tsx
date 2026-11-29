@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
 import { api } from "@/lib/api";
 import { useUser } from "@/context/UserContext";
 
@@ -20,10 +20,13 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AuthFondo } from "@/app/components/brand/AuthFondo";
 import { Logo } from "@/app/components/brand/Logo";
+import { useLogout } from "@/app/components/use-logout";
 
 export default function CambiarPasswordPage() {
   const router = useRouter();
   const { user, loading: userLoading, refreshUser } = useUser();
+  // Sin menús en esta pantalla, es la única salida para quien no quiere (o no puede) cambiar la clave ahora.
+  const cerrarSesion = useLogout();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -50,6 +53,10 @@ export default function CambiarPasswordPage() {
       setError("Las contraseñas no coinciden");
       return;
     }
+    if (newPassword === currentPassword) {
+      setError("La nueva contraseña debe ser distinta de la actual");
+      return;
+    }
 
     setLoading(true);
     try {
@@ -60,7 +67,7 @@ export default function CambiarPasswordPage() {
 
       if (response.data.success) {
         // Refrescamos el usuario: requiereCambioPassword ya debería venir en
-        // false, así que ProtectedRoute dejará de forzar esta pantalla.
+        // false, así que RouteGuard dejará de forzar esta pantalla.
         await refreshUser();
         router.push("/");
       } else {
@@ -130,10 +137,14 @@ export default function CambiarPasswordPage() {
               />
             </div>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex-col gap-2">
             <Button type="submit" className="w-full" disabled={loading}>
               <KeyRound size={18} className="mr-2" />
               {loading ? "Actualizando..." : "Actualizar contraseña"}
+            </Button>
+            <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={cerrarSesion}>
+              <LogOut size={18} className="mr-2" />
+              Cerrar sesión
             </Button>
           </CardFooter>
         </form>

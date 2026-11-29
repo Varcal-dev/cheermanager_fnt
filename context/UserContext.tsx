@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { api, getAuthToken, clearAuthToken } from "@/lib/api";
+import { api, getAuthToken, clearAuthToken, datosSoporte } from "@/lib/api";
 
 // El backend expone el usuario autenticado vía GET /api/usuario/me, que devuelve
 // un UsuarioDTO (ver com.varcal.cheermanager.DTO.Ath.UsuarioDTO). Ojo: ese DTO NO
@@ -48,7 +48,8 @@ const mapUsuarioDTO = (data: any): User => ({
   email: data.email,
   rol: data.rolNombre ?? "",
   rolId: data.rolId ?? null,
-  requiereCambioPassword: Boolean(data.requiereCambioPassword),
+  // En modo soporte el superadmin usa la cuenta del administrador del club: no le toca cambiarle la clave.
+  requiereCambioPassword: Boolean(data.requiereCambioPassword) && !datosSoporte(),
 });
 
 export const UserProvider = ({ children }: { children: React.ReactNode }) => {

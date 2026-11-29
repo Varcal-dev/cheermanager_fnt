@@ -13,9 +13,9 @@ function base64url(valor: unknown): string {
 }
 
 /** Un JWT de mentira: el front solo lee `exp` y algunos claims; la firma no se valida en el navegador. */
-export function crearToken(minutosDeVida = 120): string {
+export function crearToken(minutosDeVida = 120, claims: Record<string, unknown> = {}): string {
   const exp = Math.floor(Date.now() / 1000) + minutosDeVida * 60;
-  return `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ exp, sub: "ana@club.test" })}.firma`;
+  return `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ exp, sub: "ana@club.test", ...claims })}.firma`;
 }
 
 export interface UsuarioSimulado {
