@@ -18,6 +18,17 @@ updates:
     ignore:
       - dependency-name: "zod"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7, ESLint 10 y Tailwind 4 dejaron sin compilar y sin lint la rama principal (noviembre 2026) con la
+      # configuracion actual (Next 15, eslint-config-next 15, PostCSS al estilo Tailwind 3). tailwind-merge 3 es para
+      # Tailwind 4. Cada una se migra con plan y pruebas; las subidas menores y parches siguen entrando agrupadas.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwind-merge"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
