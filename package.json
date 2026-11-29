@@ -55,7 +55,7 @@
     "react-day-picker": "8.10.1",
     "react-dom": "^19",
     "react-hook-form": "^7.92.0",
-    "react-resizable-panels": "^2.1.7",
+    "react-resizable-panels": "^4.24.3",
     "react-toastify": "^11.2.0",
     "recharts": "2.15.0",
     "tailwind-merge": "^2.6.2",
