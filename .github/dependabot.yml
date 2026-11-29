@@ -29,6 +29,16 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "tailwind-merge"
         update-types: ["version-update:semver-major"]
+      # vitest 5, jsdom 31 y jest-dom 8 exigen Node 22 (el CI usa 20) y vitest 5 ni arranca, porque con
+      # legacy-peer-deps no se instala vite. react-resizable-panels 4 renombra sus componentes y rompe tsc y el build.
+      - dependency-name: "vitest"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "jsdom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@testing-library/jest-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-resizable-panels"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
