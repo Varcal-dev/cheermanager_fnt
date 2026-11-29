@@ -449,7 +449,7 @@ export default function PagosPage() {
                       movil: "acciones",
                       celda: (p) => (
                         <div className="flex flex-wrap gap-2 max-md:contents">
-                          {p.estado !== "Pagado" && (
+                          {p.estado !== "Pagado" && p.estado !== "Anulado" && (
                             <Button
                               variant="outline"
                               size="sm"

@@ -183,6 +183,16 @@ describe("Pantalla de Pagos", () => {
     expect(await screen.findByText("RECORDATORIOS")).toBeInTheDocument();
   });
 
+  it("'Marcar pagado' aparece en pagos Pendiente y Vencido, no en Pagado ni en Anulado", async () => {
+    for (const [estado, visible] of [["Pendiente", true], ["Vencido", true], ["Pagado", false], ["Anulado", false]] as const) {
+      h.pagosPagina.mockResolvedValue(pagina([{ ...pago(1, "F-101"), estado }], 1, 1));
+      const { unmount } = render(<PagosPage />);
+      await aparece("F-101");
+      expect(screen.queryAllByRole("button", { name: /Marcar pagado/ }).length > 0, estado).toBe(visible);
+      unmount();
+    }
+  });
+
   it("solo quien tiene 'anular_pago' ve el botón Anular en el historial", async () => {
     const { unmount } = render(<PagosPage />);
     await aparece("F-101");
