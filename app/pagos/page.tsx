@@ -20,12 +20,23 @@ import {
   CalendarClock,
   ChevronLeft,
   ChevronRight,
+  Unlink,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "react-toastify";
 import RegistrarPagoModal from "@/app/components/Forms/RegistrarPagoModal";
 import AnularDialog from "@/app/components/Forms/AnularDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import RecordatoriosMoraCard from "@/app/components/pagos/RecordatoriosMoraCard";
 import { useUser } from "@/context/UserContext";
 import {
@@ -42,6 +53,7 @@ import {
   obtenerFacturasConSaldo,
   obtenerPagosPagina,
   obtenerResumenPagos,
+  quitarConciliacion,
 } from "@/app/lib/facturas-pagos";
 
 // Filas por página del historial de pagos (el servidor admite hasta 100).
@@ -51,7 +63,9 @@ export default function PagosPage() {
   const { permissions } = useUser();
   const puedeRecordar = permissions.includes("gestionar_recordatorios_mora");
   const puedeAnularPago = permissions.includes("anular_pago");
+  const puedeConciliar = permissions.includes("conciliar_pagos");
   const [pagoAAnular, setPagoAAnular] = useState<Pago | null>(null);
+  const [pagoADesconciliar, setPagoADesconciliar] = useState<Pago | null>(null);
   // Cartera (facturas con saldo + tarjetas): se carga completa porque la acota la deuda real, no el historial.
   const [cargando, setCargando] = useState(true);
   const [facturasPendientes, setFacturasPendientes] = useState<FacturaConSaldo[]>([]);
@@ -214,6 +228,34 @@ export default function PagosPage() {
     }
   };
 
+  // Un pago conciliado no se anula: se avisa qué hacer sin pedir antes el motivo.
+  const pedirAnulacion = (pago: Pago) => {
+    if (!pago.conciliado) {
+      setPagoAAnular(pago);
+      return;
+    }
+    toast.warning(
+      puedeConciliar
+        ? `El pago de la factura ${pago.numeroFactura} está conciliado con el banco. Primero usa «Quitar conciliación» y luego anúlalo.`
+        : `El pago de la factura ${pago.numeroFactura} está conciliado con el banco. Pide a quien tenga el permiso «conciliar pagos» que quite la conciliación y luego anúlalo.`,
+    );
+  };
+
+  const confirmarQuitarConciliacion = async () => {
+    const pago = pagoADesconciliar;
+    if (!pago) return;
+    setActualizandoId(pago.id);
+    try {
+      await quitarConciliacion(pago.id);
+      toast.success(`Se quitó la conciliación del pago de la factura ${pago.numeroFactura}`);
+    } catch (error) {
+      toast.error(mensajeError(error, "No se pudo quitar la conciliación"));
+    } finally {
+      setActualizandoId(null);
+      cargarPagos();
+    }
+  };
+
   // Los pagos no se borran: se anulan con motivo (queda fecha y usuario).
   const confirmarAnulacionPago = async (motivo: string) => {
     if (!pagoAAnular) return;
@@ -223,6 +265,8 @@ export default function PagosPage() {
       cargarDatos();
     } catch (error) {
       toast.error(mensajeError(error, "No se pudo anular el pago"));
+      // El rechazo puede deberse a un cambio hecho en otra sesión (p. ej. se concilió): se refresca el historial.
+      cargarPagos();
       throw error;
     }
   };
@@ -433,9 +477,12 @@ export default function PagosPage() {
                       titulo: "Estado",
                       movil: "destacado",
                       celda: (p) => (
-                        <Badge variant={p.estado === "Pagado" ? "success" : p.estado === "Pendiente" ? "outline" : "destructive"}>
-                          {p.estado}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1 max-md:justify-end">
+                          <Badge variant={p.estado === "Pagado" ? "success" : p.estado === "Pendiente" ? "outline" : "destructive"}>
+                            {p.estado}
+                          </Badge>
+                          {p.conciliado && <Badge variant="secondary">Conciliado</Badge>}
+                        </div>
                       ),
                     },
                     {
@@ -460,6 +507,17 @@ export default function PagosPage() {
                               <CheckCircle2 className="h-4 w-4 mr-1" /> Marcar pagado
                             </Button>
                           )}
+                          {puedeConciliar && p.conciliado && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="max-md:flex-1"
+                              disabled={actualizandoId === p.id}
+                              onClick={() => setPagoADesconciliar(p)}
+                            >
+                              <Unlink className="h-4 w-4 mr-1" /> Quitar conciliación
+                            </Button>
+                          )}
                           {puedeAnularPago && p.estado !== "Anulado" && (
                             <Button
                               variant="outline"
@@ -467,7 +525,7 @@ export default function PagosPage() {
                               className="max-md:flex-1"
                               title="Anular pago"
                               disabled={actualizandoId === p.id}
-                              onClick={() => setPagoAAnular(p)}
+                              onClick={() => pedirAnulacion(p)}
                             >
                               <Trash2 className="h-4 w-4 mr-1" /> Anular
                             </Button>
@@ -521,6 +579,27 @@ export default function PagosPage() {
         descripcion="El pago no se borra: queda anulado con su motivo, fecha y usuario, y su valor vuelve al saldo de la factura."
         onConfirmar={confirmarAnulacionPago}
       />
+
+      <AlertDialog
+        open={pagoADesconciliar !== null}
+        onOpenChange={(abierto) => !abierto && setPagoADesconciliar(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Quitar la conciliación del pago de {pagoADesconciliar?.numeroFactura ?? ""}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              El pago sigue como Pagado, pero deja de contar como verificado contra el banco. Después podrás
+              anularlo. Si no lo anulas y el dinero está en el extracto, vuelve a conciliarlo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmarQuitarConciliacion}>Quitar conciliación</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <RegistrarPagoModal
         open={modalAbierto}
