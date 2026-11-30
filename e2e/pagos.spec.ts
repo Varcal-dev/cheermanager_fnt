@@ -113,6 +113,36 @@ test.describe("Pantalla de Pagos", () => {
   });
 });
 
+test.describe("Pagos conciliados", () => {
+  test("anular exige quitar antes la conciliación, y después sí se puede", async ({ page }) => {
+    const api = await conSesion(page, { permisos: ["ver_pago", "anular_pago", "conciliar_pagos"] });
+    let conciliado = true;
+    api.responder("GET", "/api/pagos/resumen", { totalRecaudado: 40_000, totalPendiente: 0 });
+    api.responder("GET", "/api/facturas/con-saldo", pagina([], 0, 0));
+    api.responder("GET", "/api/pagos/pagina", () =>
+      pagina([{ ...pago(1, "F-101"), metodoPago: "Transferencia", conciliado }], 1, 1));
+    api.responder("PATCH", "/api/pagos/1/quitar-conciliacion", () => {
+      conciliado = false;
+      return null;
+    });
+    await page.goto("/pagos");
+    const tabla = page.getByRole("table");
+    await expect(tabla.getByText("Conciliado")).toBeVisible();
+
+    await tabla.getByRole("button", { name: "Anular" }).click();
+    await expect(page.getByText(/Primero usa «Quitar conciliación»/)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await tabla.getByRole("button", { name: "Quitar conciliación" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Quitar conciliación" }).click();
+
+    await expect(tabla.getByText("Conciliado")).toHaveCount(0);
+    expect(api.llamadas("PATCH", "/api/pagos/1/quitar-conciliacion")).toHaveLength(1);
+    await tabla.getByRole("button", { name: "Anular" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+});
+
 test.describe("Móvil", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

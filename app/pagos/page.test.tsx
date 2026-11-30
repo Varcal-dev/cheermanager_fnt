@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PagosPage from "@/app/pagos/page";
@@ -10,18 +10,34 @@ const h = vi.hoisted(() => ({
   resumen: vi.fn(),
   pagosPagina: vi.fn(),
   toastError: vi.fn(),
+  toastWarning: vi.fn(),
+  toastSuccess: vi.fn(),
+  anular: vi.fn(),
+  quitar: vi.fn(),
 }));
 
 vi.mock("@/context/UserContext", () => ({ useUser: () => ({ permissions: h.permisos }) }));
-vi.mock("react-toastify", () => ({ toast: { error: h.toastError, success: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
+vi.mock("react-toastify", () => ({
+  toast: { error: h.toastError, success: h.toastSuccess, info: vi.fn(), warning: h.toastWarning },
+}));
 vi.mock("@/app/components/Forms/RegistrarPagoModal", () => ({ default: () => null }));
-vi.mock("@/app/components/Forms/AnularDialog", () => ({ default: () => null }));
+// Sustituto mínimo del diálogo de motivo: permite confirmar y ver si se abrió.
+vi.mock("@/app/components/Forms/AnularDialog", () => ({
+  default: ({ open, onConfirmar }: { open: boolean; onConfirmar: (m: string) => Promise<void> }) =>
+    open ? (
+      <button type="button" onClick={() => onConfirmar("Cobro duplicado").catch(() => {})}>
+        CONFIRMAR MOTIVO
+      </button>
+    ) : null,
+}));
 vi.mock("@/app/components/pagos/RecordatoriosMoraCard", () => ({ default: () => <div>RECORDATORIOS</div> }));
 vi.mock("@/app/lib/facturas-pagos", async (importarOriginal) => ({
   ...(await importarOriginal<typeof import("@/app/lib/facturas-pagos")>()),
   obtenerFacturasConSaldo: h.conSaldo,
   obtenerResumenPagos: h.resumen,
   obtenerPagosPagina: h.pagosPagina,
+  anularPago: h.anular,
+  quitarConciliacion: h.quitar,
 }));
 
 const factura = (id: number, nombre: string, saldo = 50_000) => ({
@@ -43,6 +59,10 @@ const hay = (texto: string) => screen.queryAllByText(texto).length > 0;
 beforeEach(() => {
   h.permisos = [];
   h.toastError.mockReset();
+  h.toastWarning.mockReset();
+  h.toastSuccess.mockReset();
+  h.anular.mockReset().mockResolvedValue(undefined);
+  h.quitar.mockReset().mockResolvedValue(undefined);
   h.resumen.mockReset().mockResolvedValue({ totalRecaudado: 1_500_000, totalPendiente: 275_000 });
   h.conSaldo.mockReset().mockResolvedValue(pagina([factura(1, "Ana"), factura(2, "Luis")], 2, 1));
   h.pagosPagina.mockReset().mockResolvedValue(pagina([pago(1, "F-101"), pago(2, "F-102")], 45, 3));
@@ -203,5 +223,116 @@ describe("Pantalla de Pagos", () => {
     render(<PagosPage />);
     await aparece("F-101");
     expect(screen.queryAllByRole("button", { name: /Anular/ }).length).toBeGreaterThan(0);
+  });
+});
+
+describe("Pagos conciliados (F0-2)", () => {
+  const conciliado = { ...pago(1, "F-101"), metodoPago: "Transferencia", conciliado: true };
+  const boton = (nombre: RegExp) => screen.queryAllByRole("button", { name: nombre });
+
+  beforeEach(() => h.pagosPagina.mockResolvedValue(pagina([conciliado], 1, 1)));
+
+  it("muestra la etiqueta 'Conciliado' solo en los pagos conciliados", async () => {
+    const { unmount } = render(<PagosPage />);
+    expect(await aparece("Conciliado")).toBe(true);
+    unmount();
+
+    h.pagosPagina.mockResolvedValue(pagina([pago(2, "F-102")], 1, 1));
+    render(<PagosPage />);
+    await aparece("F-102");
+    expect(hay("Conciliado")).toBe(false);
+  });
+
+  it("'Quitar conciliación' depende del permiso conciliar_pagos, no del de anular", async () => {
+    h.permisos = ["anular_pago"];
+    const { unmount } = render(<PagosPage />);
+    await aparece("F-101");
+    expect(boton(/Quitar conciliación/)).toHaveLength(0);
+    unmount();
+
+    h.permisos = ["conciliar_pagos"];
+    render(<PagosPage />);
+    await aparece("F-101");
+    expect(boton(/Quitar conciliación/).length).toBeGreaterThan(0);
+  });
+
+  it("no aparece en un pago sin conciliar", async () => {
+    h.permisos = ["conciliar_pagos"];
+    h.pagosPagina.mockResolvedValue(pagina([pago(2, "F-102")], 1, 1));
+    render(<PagosPage />);
+    await aparece("F-102");
+    expect(boton(/Quitar conciliación/)).toHaveLength(0);
+  });
+
+  it("'Anular' sobre un conciliado avisa qué hacer y no pide el motivo", async () => {
+    const usuario = userEvent.setup();
+    h.permisos = ["anular_pago", "conciliar_pagos"];
+    render(<PagosPage />);
+    await aparece("F-101");
+
+    await usuario.click(boton(/^Anular/)[0]);
+
+    expect(h.toastWarning).toHaveBeenCalledWith(expect.stringContaining("Primero usa «Quitar conciliación»"));
+    expect(screen.queryByText("CONFIRMAR MOTIVO")).not.toBeInTheDocument();
+    expect(h.anular).not.toHaveBeenCalled();
+  });
+
+  it("sin permiso para conciliar, el aviso dice a quién pedírselo", async () => {
+    const usuario = userEvent.setup();
+    h.permisos = ["anular_pago"];
+    render(<PagosPage />);
+    await aparece("F-101");
+
+    await usuario.click(boton(/^Anular/)[0]);
+
+    expect(h.toastWarning).toHaveBeenCalledWith(expect.stringContaining("Pide a quien tenga el permiso «conciliar pagos»"));
+  });
+
+  it("pide confirmación; al confirmar quita la conciliación, avisa y recarga el historial", async () => {
+    const usuario = userEvent.setup();
+    h.permisos = ["conciliar_pagos"];
+    render(<PagosPage />);
+    await aparece("F-101");
+
+    await usuario.click(boton(/Quitar conciliación/)[0]);
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(h.quitar).not.toHaveBeenCalled();
+    h.pagosPagina.mockClear().mockResolvedValue(pagina([{ ...conciliado, conciliado: false }], 1, 1));
+
+    await usuario.click(within(dialogo).getByRole("button", { name: "Quitar conciliación" }));
+
+    await waitFor(() => expect(h.quitar).toHaveBeenCalledWith(1));
+    expect(h.toastSuccess).toHaveBeenCalledWith(expect.stringContaining("F-101"));
+    await waitFor(() => expect(hay("Conciliado")).toBe(false));
+    expect(h.pagosPagina).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelar no quita nada", async () => {
+    const usuario = userEvent.setup();
+    h.permisos = ["conciliar_pagos"];
+    render(<PagosPage />);
+    await aparece("F-101");
+
+    await usuario.click(boton(/Quitar conciliación/)[0]);
+    await usuario.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(h.quitar).not.toHaveBeenCalled();
+  });
+
+  it("si el servidor rechaza la anulación (se concilió en otra sesión) muestra su mensaje y recarga", async () => {
+    const usuario = userEvent.setup();
+    h.permisos = ["anular_pago"];
+    h.pagosPagina.mockResolvedValue(pagina([pago(1, "F-101")], 1, 1));
+    h.anular.mockRejectedValue({ response: { data: { message: "El pago #1 está conciliado con el banco" } } });
+    render(<PagosPage />);
+    await aparece("F-101");
+
+    await usuario.click(boton(/^Anular/)[0]);
+    h.pagosPagina.mockClear().mockResolvedValue(pagina([conciliado], 1, 1));
+    await usuario.click(await screen.findByRole("button", { name: "CONFIRMAR MOTIVO" }));
+
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledWith("El pago #1 está conciliado con el banco"));
+    expect(await aparece("Conciliado")).toBe(true);
   });
 });
