@@ -32,14 +32,22 @@ export interface CarteraReporte {
 export interface ReporteFinanciero {
   desde: string;
   hasta: string;
-  totales: { facturado: number; facturas: number; cobrado: number; pagos: number };
+  totales: {
+    facturado: number;
+    facturas: number;
+    /** Pagos más ventas a compradores externos. */
+    cobrado: number;
+    pagos: number;
+    ventasExternas?: number;
+    numeroVentasExternas?: number;
+  };
   meses: MesReporte[];
   porConcepto: ItemReporte[];
   porMetodo: ItemReporte[];
   cartera: CarteraReporte;
 }
 
-export type TipoExporte = "facturas" | "pagos" | "cierres-caja" | "asistencia" | "evaluaciones";
+export type TipoExporte = "facturas" | "pagos" | "ventas" | "cierres-caja" | "asistencia" | "evaluaciones";
 
 export async function obtenerReporteFinanciero(desde: string, hasta: string): Promise<ReporteFinanciero> {
   const { data } = await api.get("/api/reportes/financiero", { params: { desde, hasta } });

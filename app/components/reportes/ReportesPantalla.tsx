@@ -43,13 +43,16 @@ const NOMBRE_CONCEPTO: Record<string, string> = {
   INSCRIPCION: "Inscripciones",
   UNIFORME: "Uniformes",
   EVENTO: "Eventos",
-  VENTA: "Tienda",
-  OTROS: "Otros",
+  COMPETENCIA: "Competencias",
+  TIENDA: "Tienda",
+  OTRO: "Otros",
+  OTROS: "Otros", // facturas sin concepto (así las agrupa el reporte)
 };
 
 const EXPORTES: { tipo: TipoExporte; titulo: string; detalle: string; permiso: "finanzas" | "listados" }[] = [
   { tipo: "facturas", titulo: "Facturas", detalle: "Emisión, vencimiento, total, pagado, saldo y estado (incluye anuladas)", permiso: "finanzas" },
   { tipo: "pagos", titulo: "Pagos", detalle: "Fecha, factura, tipo y método de pago, estado, referencia y conciliación", permiso: "finanzas" },
+  { tipo: "ventas", titulo: "Ventas de tienda", detalle: "Fecha, comprador (del club o externo), método, total, factura y anulación", permiso: "finanzas" },
   { tipo: "cierres-caja", titulo: "Cierres de caja", detalle: "Total pagado, efectivo esperado y contado, diferencia", permiso: "finanzas" },
   { tipo: "asistencia", titulo: "Asistencia", detalle: "Una fila por deportista, fecha y horario, con su estado", permiso: "listados" },
   { tipo: "evaluaciones", titulo: "Evaluaciones", detalle: "Puntaje por criterio, deportista y fecha", permiso: "listados" },
@@ -167,7 +170,17 @@ export default function ReportesPantalla() {
   const serie = (reporte?.meses ?? []).map((m) => ({ ...m, etiqueta: etiquetaMes(m.mes) }));
   const c = reporte?.cartera;
   const t = reporte?.totales;
-  const tasa = t && t.facturado > 0 ? Math.round((t.cobrado / t.facturado) * 100) : null;
+  // Las ventas a externos se cobran sin factura: cuentan en lo cobrado, pero no en el % sobre lo facturado.
+  const externas = t?.ventasExternas ?? 0;
+  const tasa = t && t.facturado > 0 ? Math.round(((t.cobrado - externas) / t.facturado) * 100) : null;
+  const notaCobrado = t
+    ? [
+        tasa !== null ? `${tasa}% de lo facturado (${t.pagos} pagos)` : `${t.pagos} pagos`,
+        externas > 0 ? `incluye ${formatCOP(externas)} en ${t.numeroVentasExternas} ventas a externos` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4">
@@ -206,18 +219,18 @@ export default function ReportesPantalla() {
         <div className={cargando ? "space-y-6 opacity-60 transition-opacity" : "space-y-6"} aria-busy={cargando}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Kpi icono={TrendingUp} titulo="Facturado" valor={formatCOP(t.facturado)} nota={`${t.facturas} facturas vigentes`} />
-            <Kpi icono={Wallet} titulo="Cobrado" valor={formatCOP(t.cobrado)} nota={tasa !== null ? `${tasa}% de lo facturado (${t.pagos} pagos)` : `${t.pagos} pagos`} />
+            <Kpi icono={Wallet} titulo="Cobrado" valor={formatCOP(t.cobrado)} nota={notaCobrado} />
             <Kpi icono={FileSpreadsheet} titulo="Saldo por cobrar hoy" valor={formatCOP(c.saldoPendiente)} nota={`${c.facturasConSaldo} facturas con saldo`} />
             <Kpi icono={AlertTriangle} titulo="En mora hoy" valor={formatCOP(c.saldoEnMora)} nota={`${c.facturasEnMora} facturas vencidas`} alerta={c.facturasEnMora > 0} />
           </div>
           <p className="-mt-3 text-xs text-muted-foreground">
-            Facturado y cobrado dependen del rango elegido. El saldo por cobrar y la mora son siempre los de hoy. «Cobrado» puede incluir pagos de facturas emitidas antes del rango.
+            Facturado y cobrado dependen del rango elegido. El saldo por cobrar y la mora son siempre los de hoy. «Cobrado» puede incluir pagos de facturas emitidas antes del rango, y suma las ventas a compradores externos (que no llevan factura).
           </p>
 
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Facturado y cobrado por mes</CardTitle>
-              <CardDescription>Facturas por fecha de emisión; pagos por fecha de pago.</CardDescription>
+              <CardDescription>Facturas por fecha de emisión; cobrado por fecha de pago o de la venta a un externo.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="h-72 w-full">
