@@ -41,6 +41,9 @@ interface Resumen {
   reabiertoEn: string | null;
   motivoReapertura: string | null;
   desfaseConCierre: boolean;
+  /** Ventas a externos que un cierre antiguo no sumó (0 o ausente en cualquier otro caso). */
+  externasFueraDelCierre?: number;
+  efectivoFueraDelCierre?: number;
 }
 
 interface Cierre {
@@ -138,7 +141,7 @@ function Contenido() {
     setCargando(true);
     try {
       await api.post(`/api/caja/cierres/${fecha}/reabrir`, { motivo: motivo.trim() });
-      toast.success("Caja reabierta: ya puedes corregir pagos de ese día");
+      toast.success("Caja reabierta: ya puedes corregir los cobros de ese día");
       await cargar();
     } catch (e) {
       toast.error(getErrorMessage(e, "No se pudo reabrir la caja"));
@@ -153,8 +156,8 @@ function Contenido() {
       <div>
         <h1 className="text-2xl font-semibold">Caja</h1>
         <p className="text-sm text-muted-foreground">
-          Resumen de lo recaudado cada día y cierre con el efectivo contado. Un día cerrado no admite registrar, confirmar ni anular pagos
-          hasta que se reabra.
+          Resumen de lo recaudado cada día (pagos y ventas a compradores externos) y cierre con el efectivo contado. Un día cerrado no
+          admite registrar, confirmar ni anular pagos, ni registrar o anular ventas a externos, hasta que se reabra.
         </p>
       </div>
 
@@ -174,8 +177,18 @@ function Contenido() {
           {resumen.desfaseConCierre && (
             <Card className="border-destructive">
               <CardContent className="pt-6 text-sm">
-                Los pagos de este día cambiaron después del cierre (el total actual no coincide con el que se cerró). Reabre la caja y
+                Los cobros de este día cambiaron después del cierre (el total actual no coincide con el que se cerró). Reabre la caja y
                 vuelve a cerrarla para dejarla al día.
+              </CardContent>
+            </Card>
+          )}
+
+          {(resumen.externasFueraDelCierre ?? 0) > 0 && (
+            <Card>
+              <CardContent className="pt-6 text-sm" role="note">
+                Este cierre se hizo antes de que las ventas a externos entraran en la caja: las cifras no incluyen{" "}
+                <strong>{pesos(resumen.externasFueraDelCierre)}</strong> de ventas a externos de este día (
+                {pesos(resumen.efectivoFueraDelCierre)} en efectivo). Para sumarlas, reabre la caja y vuelve a cerrarla.
               </CardContent>
             </Card>
           )}
@@ -216,13 +229,13 @@ function Contenido() {
                 </CardHeader>
                 <CardContent>
                   {b.lineas.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Sin pagos confirmados este día.</p>
+                    <p className="text-sm text-muted-foreground">Sin cobros este día.</p>
                   ) : (
                     <Table>
                       <TableHeader>
                         <TableRow>
                           <TableHead>Nombre</TableHead>
-                          <TableHead className="text-right">Pagos</TableHead>
+                          <TableHead className="text-right">Cobros</TableHead>
                           <TableHead className="text-right">Total</TableHead>
                         </TableRow>
                       </TableHeader>
