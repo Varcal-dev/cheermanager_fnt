@@ -3,9 +3,49 @@
 import { AlertTriangle, DollarSign, ShoppingBag, TrendingUp } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ResumenFinanzas } from "@/app/lib/dashboard";
+import type { MorosidadPorPlan, ResumenFinanzas } from "@/app/lib/dashboard";
 import { formatCOP } from "@/app/lib/facturas-pagos";
 import { type CargaPerezosa, KpiCard, PestanaResumen, SinDatos } from "./comunes";
+
+/** Una barra de morosidad. Sin porcentaje (nada sobre qué calcularlo) muestra "—". */
+function Medida({ titulo, porcentaje, detalle }: { titulo: string; porcentaje: number | null; detalle: string }) {
+  const hay = porcentaje != null;
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">
+          {titulo}
+          {detalle && ` · ${detalle}`}
+        </span>
+        <span className="font-medium">{hay ? `${porcentaje.toFixed(0)}%` : "—"}</span>
+      </div>
+      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+        <div className="h-full bg-destructive" style={{ width: `${Math.min(porcentaje ?? 0, 100)}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function MorosidadDePlan({ plan }: { plan: MorosidadPorPlan }) {
+  const { facturasEnMora: enMora, facturasVencidas: vencidas, totalFacturas: total } = plan;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium">{plan.nombrePlan}</p>
+      <Medida
+        titulo="De las ya vencidas"
+        porcentaje={plan.porcentajeSobreVencidas ?? null}
+        detalle={
+          plan.porcentajeSobreVencidas != null ? `${enMora} de ${vencidas}` : vencidas === 0 ? "ninguna ha vencido" : ""
+        }
+      />
+      <Medida
+        titulo="De todas"
+        porcentaje={plan.porcentajeSobreTotal ?? null}
+        detalle={plan.porcentajeSobreTotal != null ? `${enMora} de ${total}` : ""}
+      />
+    </div>
+  );
+}
 
 /** Pestaña Financiero — /api/dashboard/finanzas */
 export default function TabFinanciero({ estado }: { estado: CargaPerezosa<ResumenFinanzas> }) {
@@ -74,31 +114,13 @@ export default function TabFinanciero({ estado }: { estado: CargaPerezosa<Resume
             <Card>
               <CardHeader>
                 <CardTitle>Morosidad por plan</CardTitle>
-                <CardDescription>% de facturas con saldo pendiente</CardDescription>
+                <CardDescription>Facturas en mora hoy: vencidas y con saldo</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-4">
                 {d.morosidadPorPlan.length === 0 ? (
                   <SinDatos>Sin planes con facturas todavía.</SinDatos>
                 ) : (
-                  d.morosidadPorPlan.map((p, i) => (
-                    <div key={i} className="space-y-1">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium">{p.nombrePlan}</span>
-                        <span className="text-muted-foreground">
-                          {p.porcentajeMorosidad != null ? `${p.porcentajeMorosidad.toFixed(0)}%` : "—"}
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full bg-destructive"
-                          style={{ width: `${Math.min(p.porcentajeMorosidad ?? 0, 100)}%` }}
-                        />
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {p.facturasConSaldoPendiente} de {p.totalFacturas} facturas
-                      </p>
-                    </div>
-                  ))
+                  d.morosidadPorPlan.map((p) => <MorosidadDePlan key={p.nombrePlan} plan={p} />)
                 )}
               </CardContent>
             </Card>
