@@ -66,6 +66,10 @@ export interface Pago {
   saldoPendienteFactura: number;
   motivoAnulacion?: string | null;
   fechaAnulacion?: string | null;
+  referencia?: string | null;
+  // Cruzado con el extracto del banco: no se puede anular sin quitar antes la conciliación.
+  conciliado?: boolean;
+  conciliadoEn?: string | null;
 }
 
 export interface TipoPago {
@@ -363,6 +367,11 @@ export async function cambiarEstadoPago(
 export async function anularPago(id: number, motivo: string): Promise<Pago> {
   const { data } = await api.patch(`/api/pagos/${id}/anular`, { motivo });
   return data;
+}
+
+// Permiso conciliar_pagos. No depende del plan del club: hace falta para poder anular un pago ya conciliado.
+export async function quitarConciliacion(id: number): Promise<void> {
+  await api.patch(`/api/pagos/${id}/quitar-conciliacion`);
 }
 
 // Las facturas tampoco se borran: se anulan con motivo.
