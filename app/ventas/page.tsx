@@ -45,6 +45,7 @@ import { useUser } from "@/context/UserContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AnularDialog from "@/app/components/Forms/AnularDialog";
 import { esc } from "@/app/lib/html";
+import { TIPOS_DOCUMENTO } from "@/app/deportistas/types";
 import React from "react";
 
 interface Venta {
@@ -54,6 +55,8 @@ interface Venta {
   metodoPago: string;
   personaId: number | null;
   nombreComprador: string;
+  compradorExterno?: boolean;
+  documentoComprador?: string | null;
   facturaId: number | null;
   numeroFactura: string | null;
   anulada?: boolean;
@@ -121,8 +124,18 @@ export default function VentasPage() {
   const [deportistas, setDeportistas] = useState<DeportistaOpcion[]>([]);
   const [variantes, setVariantes] = useState<VarianteOpcion[]>([]);
   const [personaId, setPersonaId] = useState("");
-  const [nombreExterno, setNombreExterno] = useState("");
+  const [nombresExterno, setNombresExterno] = useState("");
+  const [apellidosExterno, setApellidosExterno] = useState("");
+  const [tipoDocExterno, setTipoDocExterno] = useState("CC");
+  const [numeroDocExterno, setNumeroDocExterno] = useState("");
   const [contactoExterno, setContactoExterno] = useState("");
+  // Resultado de buscar el documento: null = sin buscar. Si "encontrado", se usa esa ficha tal como está.
+  const [compradorEncontrado, setCompradorEncontrado] = useState<{
+    encontrado: boolean;
+    nombres: string | null;
+    apellidos: string | null;
+    delClub: boolean;
+  } | null>(null);
   const [metodoPago, setMetodoPago] = useState("Efectivo");
   // Solo comprador del club: true = pagada al momento (se registra el pago); false = a cuenta (factura pendiente).
   const [pagadaAlMomento, setPagadaAlMomento] = useState(true);
@@ -166,8 +179,22 @@ export default function VentasPage() {
     );
   };
 
-  // Comprobante imprimible para cualquier venta, tenga o no Factura contable
-  // asociada (los compradores externos nunca la tienen, ver VentaService).
+  // Al salir del campo de documento se busca a quién pertenece, para que el cajero lo vea antes de guardar.
+  const buscarComprador = async (documento: string) => {
+    if (!documento.trim()) {
+      setCompradorEncontrado(null);
+      return;
+    }
+    try {
+      const res = await api.post("/api/ventas/comprador", { numeroDocumento: documento });
+      setCompradorEncontrado(res.data);
+    } catch {
+      setCompradorEncontrado(null);
+    }
+  };
+
+  // Comprobante imprimible de cualquier venta. Toda venta nueva tiene factura propia; las ventas antiguas a
+  // externos no la tienen y se imprimen como comprobante sin valor fiscal.
   // Se arma en una ventana aparte con su propio HTML/CSS en vez de reusar el
   // layout de la app, para no imprimir sidebar/nav ni pelear con el CSS
   // global — así el comprobante sale limpio en la impresora térmica o en PDF.
@@ -228,6 +255,7 @@ export default function VentasPage() {
 
           <div class="linea"><span>Fecha</span><span>${new Date(venta.fecha).toLocaleDateString()}</span></div>
           <div class="linea"><span>Comprador</span><span>${esc(venta.nombreComprador)}</span></div>
+          ${venta.documentoComprador ? `<div class="linea"><span>Documento</span><span>${esc(venta.documentoComprador)}</span></div>` : ""}
           <div class="linea"><span>Método de pago</span><span>${esc(venta.metodoPago)}</span></div>
 
           <table>
@@ -240,7 +268,13 @@ export default function VentasPage() {
           <div class="total"><span>Total</span><span>$${Number(venta.total).toLocaleString()}</span></div>
 
           <div class="footer">
-            ${venta.numeroFactura ? "Factura registrada a la cuenta del deportista." : "Comprobante de venta — sin valor fiscal."}
+            ${
+              venta.numeroFactura
+                ? venta.compradorExterno
+                  ? "Factura interna de la tienda del club."
+                  : "Factura registrada a la cuenta del deportista."
+                : "Comprobante de venta — sin valor fiscal."
+            }
           </div>
         </body>
       </html>`;
@@ -261,7 +295,11 @@ export default function VentasPage() {
   const abrirNuevaVenta = () => {
     setTipoComprador(COMPRADOR_INTERNO);
     setPersonaId("");
-    setNombreExterno("");
+    setNombresExterno("");
+    setApellidosExterno("");
+    setTipoDocExterno("CC");
+    setNumeroDocExterno("");
+    setCompradorEncontrado(null);
     setContactoExterno("");
     setMetodoPago("Efectivo");
     setPagadaAlMomento(true);
@@ -359,8 +397,11 @@ export default function VentasPage() {
       toast.error("Selecciona el deportista comprador");
       return;
     }
-    if (tipoComprador === COMPRADOR_EXTERNO && !nombreExterno.trim()) {
-      toast.error("Ingresa el nombre del comprador externo");
+    if (
+      tipoComprador === COMPRADOR_EXTERNO &&
+      (!nombresExterno.trim() || !apellidosExterno.trim() || !tipoDocExterno || !numeroDocExterno.trim())
+    ) {
+      toast.error("Ingresa nombres, apellidos, tipo y número de documento del comprador externo");
       return;
     }
     if (carrito.length === 0) {
@@ -372,10 +413,16 @@ export default function VentasPage() {
       await api.post("/api/ventas", {
         personaId:
           tipoComprador === COMPRADOR_INTERNO ? Number(personaId) : null,
-        nombreCompradorExterno:
-          tipoComprador === COMPRADOR_EXTERNO ? nombreExterno : null,
-        contactoCompradorExterno:
-          tipoComprador === COMPRADOR_EXTERNO ? contactoExterno : null,
+        compradorExterno:
+          tipoComprador === COMPRADOR_EXTERNO
+            ? {
+                nombres: nombresExterno.trim(),
+                apellidos: apellidosExterno.trim(),
+                tipoDocumento: tipoDocExterno,
+                numeroDocumento: numeroDocExterno.trim(),
+                contacto: contactoExterno.trim() || null,
+              }
+            : null,
         metodoPago,
         // Solo aplica a compradores del club; el backend la ignora para externos.
         pagada: tipoComprador === COMPRADOR_INTERNO ? pagadaAlMomento : null,
@@ -626,16 +673,69 @@ export default function VentasPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="grid gap-1.5">
-                  <Label>Nombre</Label>
-                  <Input
-                    value={nombreExterno}
-                    onChange={(e) => setNombreExterno(e.target.value)}
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="tipo-doc-externo">Tipo de documento</Label>
+                    <Select value={tipoDocExterno} onValueChange={setTipoDocExterno}>
+                      <SelectTrigger id="tipo-doc-externo">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {TIPOS_DOCUMENTO.map((t) => (
+                          <SelectItem key={t.value} value={t.value}>
+                            {t.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="num-doc-externo">Número de documento</Label>
+                    <Input
+                      id="num-doc-externo"
+                      value={numeroDocExterno}
+                      onChange={(e) => {
+                        setNumeroDocExterno(e.target.value);
+                        setCompradorEncontrado(null);
+                      }}
+                      onBlur={(e) => buscarComprador(e.target.value)}
+                    />
+                  </div>
+                </div>
+                {compradorEncontrado?.encontrado && (
+                  <p className="rounded-md border bg-muted/50 p-2 text-sm" role="status">
+                    Este documento ya está registrado a nombre de{" "}
+                    <strong>
+                      {compradorEncontrado.nombres} {compradorEncontrado.apellidos}
+                    </strong>
+                    . {compradorEncontrado.delClub
+                      ? "Es del club: la venta quedará como venta del club."
+                      : "Se usará esa persona sin cambiar sus datos."}{" "}
+                    Si no es quien compra, corrige el documento.
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="nombres-externo">Nombres</Label>
+                    <Input
+                      id="nombres-externo"
+                      value={nombresExterno}
+                      onChange={(e) => setNombresExterno(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="apellidos-externo">Apellidos</Label>
+                    <Input
+                      id="apellidos-externo"
+                      value={apellidosExterno}
+                      onChange={(e) => setApellidosExterno(e.target.value)}
+                    />
+                  </div>
                 </div>
                 <div className="grid gap-1.5">
-                  <Label>Contacto</Label>
+                  <Label htmlFor="contacto-externo">Contacto (opcional)</Label>
                   <Input
+                    id="contacto-externo"
                     value={contactoExterno}
                     onChange={(e) => setContactoExterno(e.target.value)}
                     placeholder="Teléfono o email"
