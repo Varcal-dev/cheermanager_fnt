@@ -7,13 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useUser } from "@/context/UserContext";
 import { getErrorMessage } from "@/lib/api";
 import { listarGrupos, type Grupo } from "@/app/lib/evaluaciones";
 import {
-  ESTADOS_INTERES, ETIQUETA_TIPO_INTERES, actualizarInteresado, etiquetaEstadoInteres, listarInteresados,
+  ESTADOS_INTERES, ETIQUETA_TIPO_INTERES, actualizarInteresado, configurarVisibilidadUnete, etiquetaEstadoInteres,
+  listarInteresados, obtenerVisibilidadUnete,
   type EstadoInteres, type Interesado, type ResumenInteresados,
 } from "@/app/lib/interesados";
 
@@ -26,9 +28,25 @@ export default function InteresadosPantalla() {
   const [sel, setSel] = useState<Interesado | null>(null);
   const [form, setForm] = useState({ estado: "NUEVO" as EstadoInteres, grupo: "NINGUNO", prueba: "", notas: "" });
   const [ocupado, setOcupado] = useState(false);
+  // null mientras carga; por defecto el club NO aparece en Únete hasta que lo apruebe.
+  const [visibleUnete, setVisibleUnete] = useState<boolean | null>(null);
+  const [cambiandoVisibilidad, setCambiandoVisibilidad] = useState(false);
 
   const cargar = () => listarInteresados().then(setDatos).catch((e) => toast.error(getErrorMessage(e, "No se pudieron cargar las solicitudes")));
-  useEffect(() => { cargar(); listarGrupos().then(setGrupos).catch(() => {}); }, []);
+  useEffect(() => {
+    cargar();
+    listarGrupos().then(setGrupos).catch(() => {});
+    obtenerVisibilidadUnete().then(setVisibleUnete).catch(() => {});
+  }, []);
+
+  const cambiarVisibilidad = async (visible: boolean) => {
+    setCambiandoVisibilidad(true);
+    try {
+      setVisibleUnete(await configurarVisibilidadUnete(visible));
+      toast.success(visible ? "Tu club ahora aparece en Únete" : "Tu club ya no aparece en Únete");
+    } catch (e) { toast.error(getErrorMessage(e, "No se pudo cambiar la visibilidad en Únete")); }
+    finally { setCambiandoVisibilidad(false); }
+  };
 
   const nombreGrupo = (id: number | null) => (id ? grupos.find((g) => g.id === id)?.nombre ?? `Grupo ${id}` : "—");
   const abrir = (i: Interesado) => {
@@ -61,6 +79,23 @@ export default function InteresadosPantalla() {
           Personas que dejaron sus datos en el formulario público del club: clase de prueba, inscripción o lista de espera.
           El enlace del formulario es <code>/unete.html?club=&lt;slug-del-club&gt;</code>. Al inscribirlas, hazlo en Deportistas / Inscripciones y márcalas aquí como Inscrito.
         </p>
+      </div>
+
+      <div className="flex items-start justify-between gap-4 rounded-md border p-4">
+        <div className="space-y-1">
+          <Label htmlFor="visible-unete" className="text-base font-semibold">Aparecer en la página pública “Únete”</Label>
+          <p className="text-sm text-muted-foreground">
+            Si lo activas, tu club se muestra en el directorio público con su nombre, sedes (dirección y ciudad), grupos, niveles y
+            horarios. No se muestran personas, cupos ni cifras. Por defecto no aparece y puedes retirarlo cuando quieras.
+          </p>
+          {!puedeGestionar && <p className="text-xs text-muted-foreground">Solo quien gestiona las pre-inscripciones puede cambiarlo.</p>}
+        </div>
+        <Switch
+          id="visible-unete"
+          checked={visibleUnete === true}
+          disabled={visibleUnete === null || !puedeGestionar || cambiandoVisibilidad}
+          onCheckedChange={cambiarVisibilidad}
+        />
       </div>
 
       {datos && (

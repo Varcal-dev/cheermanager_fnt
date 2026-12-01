@@ -27,3 +27,9 @@ export const ETIQUETA_TIPO_INTERES: Record<TipoInteres, string> = {
 export const listarInteresados = () => api.get<ResumenInteresados>("/api/interesados").then((r) => r.data);
 export const actualizarInteresado = (id: number, body: { estado?: EstadoInteres; grupoId?: number; fechaPrueba?: string; notas?: string }) =>
   api.put<Interesado>(`/api/interesados/${id}`, body).then((r) => r.data);
+
+/** El club decide si aparece en la página pública "Únete" (por defecto no aparece). */
+export const obtenerVisibilidadUnete = () =>
+  api.get<{ visible: boolean }>("/api/interesados/visibilidad").then((r) => r.data.visible);
+export const configurarVisibilidadUnete = (visible: boolean) =>
+  api.put<{ visible: boolean }>("/api/interesados/visibilidad", { visible }).then((r) => r.data.visible);
