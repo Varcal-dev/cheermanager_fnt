@@ -10,8 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useUser } from "@/context/UserContext";
 import { getErrorMessage } from "@/lib/api";
+import { obtenerMetodosPago } from "@/app/lib/facturas-pagos";
+import type { MetodoPago } from "@/app/lib/facturas-pagos";
 import {
-  abonar, actualizarViaje, agregarAcompanante, cambiarParticipante, cargarDelegacion, cerrarViaje, crearViaje, moneda, opcionesViaje,
+  abonar, abonosDe, anularAbono, type AbonoViaje, actualizarViaje, agregarAcompanante, cambiarParticipante, cargarDelegacion, cerrarViaje, crearViaje, moneda, opcionesViaje,
   quitarParticipante, reabrirViaje, vistaViaje, type OpcionViaje, type RolAcompanante, type SolicitudViaje, type VistaViaje,
 } from "@/app/lib/viajes";
 
@@ -28,9 +30,20 @@ export default function ViajesPantalla() {
   const [acomp, setAcomp] = useState({ nombre: "", documento: "", rol: "ENTRENADOR" as RolAcompanante });
   const [abonos, setAbonos] = useState<Record<number, string>>({});
   const [ocupado, setOcupado] = useState(false);
+  const [metodos, setMetodos] = useState<MetodoPago[]>([]);
+  const [metodoAbono, setMetodoAbono] = useState<Record<number, string>>({});
+  const [historial, setHistorial] = useState<{ participanteId: number; abonos: AbonoViaje[] } | null>(null);
+  const [motivos, setMotivos] = useState<Record<number, string>>({});
 
   const cargarOpciones = () => opcionesViaje().then(setOpciones).catch((e) => toast.error(getErrorMessage(e, "No se pudieron cargar los eventos")));
   useEffect(() => { cargarOpciones(); }, []);
+  useEffect(() => { obtenerMetodosPago().then(setMetodos).catch(() => toast.error("No se pudieron cargar los métodos de pago")); }, []);
+
+  const verAbonos = async (participanteId: number) => {
+    if (historial?.participanteId === participanteId) { setHistorial(null); return; }
+    try { setHistorial({ participanteId, abonos: await abonosDe(participanteId) }); }
+    catch (e) { toast.error(getErrorMessage(e, "No se pudieron cargar los abonos")); }
+  };
 
   const abrir = async (id: number) => {
     try { setV(await vistaViaje(id)); } catch (e) { toast.error(getErrorMessage(e, "No se pudo abrir el viaje")); }
@@ -176,10 +189,31 @@ export default function ViajesPantalla() {
                 <td className="p-2">{moneda(p.saldo)}</td>
                 <td className="p-2">
                   {puede && p.estado !== "NO_VA" && p.saldo > 0 && (
-                    <div className="flex gap-1">
-                      <Input className="w-28" type="number" min={1} placeholder="Abono" value={abonos[p.id] ?? ""} onChange={(e) => setAbonos({ ...abonos, [p.id]: e.target.value })} />
-                      <Button size="sm" variant="outline" disabled={ocupado || !abonos[p.id]} onClick={async () => { await correr(() => abonar(p.id, Number(abonos[p.id])), "Abono registrado"); setAbonos({ ...abonos, [p.id]: "" }); }}>Abonar</Button>
+                    <div className="flex flex-wrap gap-1">
+                      <Input className="w-28" type="number" min={1} placeholder="Abono" aria-label={`Abono de ${p.nombre}`} value={abonos[p.id] ?? ""} onChange={(e) => setAbonos({ ...abonos, [p.id]: e.target.value })} />
+                      <Select value={metodoAbono[p.id] ?? ""} onValueChange={(m) => setMetodoAbono({ ...metodoAbono, [p.id]: m })}>
+                        <SelectTrigger className="w-40" aria-label={`Método de pago de ${p.nombre}`}><SelectValue placeholder="Método" /></SelectTrigger>
+                        <SelectContent>{metodos.map((m) => <SelectItem key={m.id} value={String(m.id)}>{m.metodo}</SelectItem>)}</SelectContent>
+                      </Select>
+                      <Button size="sm" variant="outline" disabled={ocupado || !abonos[p.id] || !metodoAbono[p.id]} onClick={async () => { await correr(() => abonar(p.id, Number(abonos[p.id]), Number(metodoAbono[p.id])), "Abono registrado"); setAbonos({ ...abonos, [p.id]: "" }); setHistorial(null); }}>Abonar</Button>
                     </div>
+                  )}
+                  {p.abonado > 0 || historial?.participanteId === p.id ? <Button size="sm" variant="ghost" onClick={() => verAbonos(p.id)}>{historial?.participanteId === p.id ? "Ocultar abonos" : "Ver abonos"}</Button> : null}
+                  {historial?.participanteId === p.id && (
+                    <ul className="mt-1 space-y-1 text-xs">
+                      {historial.abonos.map((a) => (
+                        <li key={a.id} className={a.anulado ? "text-muted-foreground line-through" : ""}>
+                          {a.fecha} · {moneda(a.monto)}{a.nota ? ` · ${a.nota}` : ""}{a.anulado ? ` · Anulado: ${a.motivoAnulacion ?? ""}` : ""}
+                          {puede && !a.anulado && (
+                            <span className="ml-2 inline-flex gap-1 no-underline">
+                              <Input className="h-7 w-40" placeholder="Motivo (mín. 5)" aria-label="Motivo de la anulación" value={motivos[a.id] ?? ""} onChange={(e) => setMotivos({ ...motivos, [a.id]: e.target.value })} />
+                              <Button size="sm" variant="outline" disabled={ocupado || (motivos[a.id] ?? "").trim().length < 5}
+                                onClick={async () => { await correr(() => anularAbono(a.id, motivos[a.id]), "Abono anulado"); setHistorial(null); }}>Anular</Button>
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                   {abierto && <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => correr(() => quitarParticipante(p.id))}>Quitar</Button>}
                 </td>
