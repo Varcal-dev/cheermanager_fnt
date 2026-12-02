@@ -33,6 +33,7 @@ import {
   Percent,
   Tags,
   FileSignature,
+  Landmark,
 } from "lucide-react";
 
 // -----------------------------------------------------------------------------
@@ -227,6 +228,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/pagos", permission: "ver_pago", label: "Pagos", icon: CreditCard, grupo: "Cobros", keywords: "abonos recordatorios de mora", movil: 2 },
       // Cierre de caja diario y conciliación con el extracto del banco (la página valida ver_caja / conciliar_pagos).
       { href: "/caja", permission: "ver_caja", label: "Caja", icon: Wallet, grupo: "Cobros", keywords: "cierre de caja efectivo", movil: 7 },
+      // Cuentas de dinero y libro de movimientos (F1 1.1).
+      { href: "/tesoreria", permission: "ver_tesoreria", label: "Tesorería", icon: Landmark, grupo: "Cobros", keywords: "cuentas saldo banco caja movimientos dinero" },
       { href: "/conciliacion", permission: "conciliar_pagos", label: "Conciliación", icon: ListChecks, funcion: "CONCILIACION_BANCARIA", grupo: "Cobros", keywords: "extracto banco" },
       { href: "/reportes", permission: "generar_reporte_financiero", label: "Reportes", icon: BarChart3, grupo: "Cobros", keywords: "informe exportar csv excel ingresos cartera mora facturado cobrado" },
       { href: "/ventas", permission: "ver_venta", label: "Ventas", icon: ShoppingCart, funcion: "TIENDA", grupo: "Tienda y uniformes" },
