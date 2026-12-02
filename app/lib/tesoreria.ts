@@ -11,6 +11,7 @@ export interface Cuenta {
   saldoInicial: number;
   activa: boolean;
   saldo: number;
+  fechaCorte: string | null;
 }
 
 export interface SolicitudCuenta {
@@ -18,6 +19,7 @@ export interface SolicitudCuenta {
   tipo: TipoCuenta;
   saldoInicial?: number;
   activa?: boolean;
+  fechaCorte?: string | null;
 }
 
 export interface MapeoMetodo {
@@ -36,8 +38,17 @@ export interface Movimiento {
   fecha: string;
   concepto: string;
   origenTipo: string;
-  origenId: number;
+  origenId: number | null;
   anulado: boolean;
+  clase: "COBRO" | "EGRESO" | "TRASLADO";
+  referencia: string | null;
+  motivoAnulacion: string | null;
+  enlaceId: number | null;
+}
+
+export interface ResultadoMovimiento {
+  movimientos: Movimiento[];
+  aviso: string | null;
 }
 
 export interface PaginaMovimientos {
@@ -54,7 +65,8 @@ export const TIPOS_CUENTA: { valor: TipoCuenta; etiqueta: string }[] = [
   { valor: "OTRO", etiqueta: "Otra" },
 ];
 
-export const etiquetaOrigen = (o: string) => (o === "PAGO" ? "Pago de factura" : o === "VIAJE_ABONO" ? "Abono de viaje" : o);
+export const etiquetaOrigen = (o: string) =>
+  o === "PAGO" ? "Pago de factura" : o === "VIAJE_ABONO" ? "Abono de viaje" : o === "EGRESO" ? "Egreso" : o === "TRASLADO" ? "Traslado" : o;
 
 export const listarCuentas = () => api.get<Cuenta[]>("/api/tesoreria/cuentas").then((r) => r.data);
 export const crearCuenta = (b: SolicitudCuenta) => api.post<Cuenta>("/api/tesoreria/cuentas", b).then((r) => r.data);
@@ -64,3 +76,9 @@ export const asignarMapeo = (metodoPagoId: number, cuentaId: number) =>
   api.put<MapeoMetodo>(`/api/tesoreria/metodos/${metodoPagoId}`, { cuentaId }).then((r) => r.data);
 export const listarMovimientos = (p: { cuentaId?: number; desde?: string; hasta?: string; pagina: number; tamano: number }) =>
   api.get<PaginaMovimientos>("/api/tesoreria/movimientos", { params: p }).then((r) => r.data);
+export const registrarEgreso = (b: { cuentaId: number; monto: number; fecha: string; concepto: string; referencia?: string }) =>
+  api.post<ResultadoMovimiento>("/api/tesoreria/egresos", b).then((r) => r.data);
+export const registrarTraslado = (b: { cuentaOrigenId: number; cuentaDestinoId: number; monto: number; fecha: string; concepto: string }) =>
+  api.post<ResultadoMovimiento>("/api/tesoreria/traslados", b).then((r) => r.data);
+export const anularMovimiento = (id: number, motivo: string) =>
+  api.post<ResultadoMovimiento>(`/api/tesoreria/movimientos/${id}/anular`, { motivo }).then((r) => r.data);

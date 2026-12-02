@@ -20,4 +20,19 @@ test.describe("Tesorería", () => {
     expect(api.llamadas("GET", "/api/tesoreria/movimientos")[0].parametros).toMatchObject({ pagina: "0", tamano: "20" });
     await expect(page.getByRole("button", { name: "Crear cuenta" })).toHaveCount(0);
   });
+
+  test("la caja muestra cuánto del efectivo esperado son egresos y traslados", async ({ page }) => {
+    const api = await conSesion(page, { permisos: ["ver_caja"] });
+    api.responder("GET", "/api/caja/resumen", {
+      fecha: "2026-12-01", estado: "ABIERTA", revision: null, totalPagado: 100_000, efectivoEsperado: 45_000,
+      porMetodo: [{ nombre: "Efectivo", cantidad: 2, total: 95_000 }], porTipo: [{ nombre: "Mensualidad", cantidad: 2, total: 95_000 }],
+      pendientes: 0, totalPendiente: 0, anulados: 0, totalAnulado: 0, efectivoContado: null, diferencia: null, nota: null,
+      cerradoPor: null, cerradoEn: null, reabiertoPor: null, reabiertoEn: null, motivoReapertura: null, desfaseConCierre: false,
+      egresosEfectivo: 20_000, trasladosEfectivo: -30_000,
+    });
+    api.responder("GET", "/api/caja/cierres", []);
+    await page.goto("/caja");
+    await expect(page.getByTestId("detalle-egresos-caja")).toContainText("de egresos");
+    await expect(page.getByTestId("detalle-egresos-caja")).toContainText("de traslados");
+  });
 });

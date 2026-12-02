@@ -13,8 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  TIPOS_CUENTA, actualizarCuenta, asignarMapeo, crearCuenta, etiquetaOrigen, listarCuentas, listarMapeos, listarMovimientos,
-  type Cuenta, type MapeoMetodo, type PaginaMovimientos, type TipoCuenta,
+  TIPOS_CUENTA, actualizarCuenta, anularMovimiento, asignarMapeo, crearCuenta, etiquetaOrigen, listarCuentas, listarMapeos,
+  listarMovimientos, registrarEgreso, registrarTraslado, type Cuenta, type ResultadoMovimiento, type MapeoMetodo, type PaginaMovimientos, type TipoCuenta,
 } from "@/app/lib/tesoreria";
 
 // Tesorería: dónde está el dinero del club. Permisos: ver_tesoreria (consultar) y gestionar_cuentas (crear/editar).
@@ -27,6 +27,12 @@ const TAMANO = 20;
 function Contenido() {
   const { permissions } = useUser();
   const puedeGestionar = permissions.includes("gestionar_cuentas");
+  const puedeEgresar = permissions.includes("registrar_egreso");
+  const puedeAnular = permissions.includes("anular_movimiento");
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+  const [egreso, setEgreso] = useState({ cuentaId: "", monto: "", fecha: hoy, concepto: "", referencia: "" });
+  const [traslado, setTraslado] = useState({ origenId: "", destinoId: "", monto: "", fecha: hoy, concepto: "" });
+  const [motivos, setMotivos] = useState<Record<number, string>>({});
   const [cuentas, setCuentas] = useState<Cuenta[] | null>(null);
   const [mapeos, setMapeos] = useState<MapeoMetodo[]>([]);
   const [pagina, setPagina] = useState<PaginaMovimientos | null>(null);
@@ -75,6 +81,53 @@ function Contenido() {
     }
   };
 
+  // Egresos y traslados: el aviso (p. ej. saldo negativo) llega en la respuesta.
+  const registrar = async (fn: () => Promise<ResultadoMovimiento>, ok: string) => {
+    setOcupado(true);
+    try {
+      const r = await fn();
+      toast.success(ok);
+      if (r.aviso) toast.warning(r.aviso);
+      await Promise.all([cargarCuentas(), cargarMovimientos()]);
+      return true;
+    } catch (e) {
+      toast.error(getErrorMessage(e, "No se pudo registrar el movimiento"));
+      return false;
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const guardarEgreso = async () => {
+    const monto = Number(egreso.monto);
+    if (!egreso.cuentaId || !(monto > 0) || egreso.concepto.trim().length < 3) {
+      toast.error("Elige la cuenta, un monto mayor a cero y escribe el concepto");
+      return;
+    }
+    const ok = await registrar(() => registrarEgreso({
+      cuentaId: Number(egreso.cuentaId), monto, fecha: egreso.fecha, concepto: egreso.concepto.trim(),
+      referencia: egreso.referencia.trim() || undefined,
+    }), "Egreso registrado");
+    if (ok) setEgreso({ ...egreso, monto: "", concepto: "", referencia: "" });
+  };
+
+  const guardarTraslado = async () => {
+    const monto = Number(traslado.monto);
+    if (!traslado.origenId || !traslado.destinoId || !(monto > 0) || traslado.concepto.trim().length < 3) {
+      toast.error("Elige las dos cuentas, un monto mayor a cero y escribe el concepto");
+      return;
+    }
+    const ok = await registrar(() => registrarTraslado({
+      cuentaOrigenId: Number(traslado.origenId), cuentaDestinoId: Number(traslado.destinoId), monto,
+      fecha: traslado.fecha, concepto: traslado.concepto.trim(),
+    }), "Traslado registrado");
+    if (ok) setTraslado({ ...traslado, monto: "", concepto: "" });
+  };
+
+  const anular = async (id: number) => {
+    await registrar(() => anularMovimiento(id, motivos[id] ?? ""), "Movimiento anulado");
+  };
+
   const crear = async () => {
     if (!nueva.nombre.trim()) { toast.error("Escribe el nombre de la cuenta"); return; }
     await correr(() => crearCuenta({
@@ -105,20 +158,21 @@ function Contenido() {
           {cuentas === null ? <p className="text-sm text-muted-foreground">Cargando…</p> : (
             <Table>
               <TableHeader>
-                <TableRow><TableHead>Cuenta</TableHead><TableHead>Tipo</TableHead><TableHead className="text-right">Saldo inicial</TableHead><TableHead className="text-right">Saldo</TableHead><TableHead>Estado</TableHead><TableHead /></TableRow>
+                <TableRow><TableHead>Cuenta</TableHead><TableHead>Tipo</TableHead><TableHead>Lleva saldo desde</TableHead><TableHead className="text-right">Saldo inicial</TableHead><TableHead className="text-right">Saldo</TableHead><TableHead>Estado</TableHead><TableHead /></TableRow>
               </TableHeader>
               <TableBody>
                 {cuentas.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="font-medium">{c.nombre}</TableCell>
                     <TableCell>{TIPOS_CUENTA.find((t) => t.valor === c.tipo)?.etiqueta ?? c.tipo}</TableCell>
+                    <TableCell>{c.fechaCorte ?? "—"}</TableCell>
                     <TableCell className="text-right">{pesos(c.saldoInicial)}</TableCell>
-                    <TableCell className="text-right font-semibold">{pesos(c.saldo)}</TableCell>
+                    <TableCell className={`text-right font-semibold ${c.saldo < 0 ? "text-red-600" : ""}`}>{pesos(c.saldo)}</TableCell>
                     <TableCell>{c.activa ? <Badge variant="secondary">Activa</Badge> : <Badge variant="outline">Desactivada</Badge>}</TableCell>
                     <TableCell className="text-right">
                       {puedeGestionar && (
                         <Button size="sm" variant="ghost" disabled={ocupado}
-                          onClick={() => correr(() => actualizarCuenta(c.id, { nombre: c.nombre, tipo: c.tipo, saldoInicial: c.saldoInicial, activa: !c.activa }),
+                          onClick={() => correr(() => actualizarCuenta(c.id, { nombre: c.nombre, tipo: c.tipo, saldoInicial: c.saldoInicial, activa: !c.activa, fechaCorte: c.fechaCorte }),
                             c.activa ? "Cuenta desactivada" : "Cuenta activada")}>
                           {c.activa ? "Desactivar" : "Activar"}
                         </Button>
@@ -126,7 +180,7 @@ function Contenido() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {cuentas.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Aún no hay cuentas.</TableCell></TableRow>}
+                {cuentas.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Aún no hay cuentas.</TableCell></TableRow>}
               </TableBody>
             </Table>
           )}
@@ -175,6 +229,54 @@ function Contenido() {
         </CardContent>
       </Card>
 
+      {puedeEgresar && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Egresos y traslados</CardTitle>
+            <CardDescription>
+              Un egreso es dinero que sale de una cuenta; un traslado lo mueve entre dos cuentas (no es ingreso ni gasto).
+              Con la caja del día cerrada no se registran ni anulan los de cuentas de efectivo. Se permite dejar saldo negativo (con aviso).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-end gap-2 rounded-md border p-3">
+              <div className="w-48">
+                <Label>Cuenta (egreso)</Label>
+                <Select value={egreso.cuentaId} onValueChange={(v) => setEgreso({ ...egreso, cuentaId: v })}>
+                  <SelectTrigger aria-label="Cuenta del egreso"><SelectValue placeholder="Elige" /></SelectTrigger>
+                  <SelectContent>{activas.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.nombre}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div><Label htmlFor="egr-monto">Monto (COP)</Label><Input id="egr-monto" type="number" min={1} value={egreso.monto} onChange={(e) => setEgreso({ ...egreso, monto: e.target.value })} /></div>
+              <div><Label htmlFor="egr-fecha">Fecha</Label><Input id="egr-fecha" type="date" max={hoy} value={egreso.fecha} onChange={(e) => setEgreso({ ...egreso, fecha: e.target.value })} /></div>
+              <div><Label htmlFor="egr-concepto">Concepto</Label><Input id="egr-concepto" maxLength={200} value={egreso.concepto} onChange={(e) => setEgreso({ ...egreso, concepto: e.target.value })} placeholder="Ej. Compra de insumos" /></div>
+              <div><Label htmlFor="egr-ref">Referencia (opcional)</Label><Input id="egr-ref" maxLength={100} value={egreso.referencia} onChange={(e) => setEgreso({ ...egreso, referencia: e.target.value })} /></div>
+              <Button disabled={ocupado} onClick={guardarEgreso}>Registrar egreso</Button>
+            </div>
+            <div className="flex flex-wrap items-end gap-2 rounded-md border p-3">
+              <div className="w-44">
+                <Label>Desde la cuenta</Label>
+                <Select value={traslado.origenId} onValueChange={(v) => setTraslado({ ...traslado, origenId: v })}>
+                  <SelectTrigger aria-label="Cuenta de origen"><SelectValue placeholder="Elige" /></SelectTrigger>
+                  <SelectContent>{activas.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.nombre}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="w-44">
+                <Label>Hacia la cuenta</Label>
+                <Select value={traslado.destinoId} onValueChange={(v) => setTraslado({ ...traslado, destinoId: v })}>
+                  <SelectTrigger aria-label="Cuenta de destino"><SelectValue placeholder="Elige" /></SelectTrigger>
+                  <SelectContent>{activas.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.nombre}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div><Label htmlFor="tra-monto">Monto (COP)</Label><Input id="tra-monto" type="number" min={1} value={traslado.monto} onChange={(e) => setTraslado({ ...traslado, monto: e.target.value })} /></div>
+              <div><Label htmlFor="tra-fecha">Fecha</Label><Input id="tra-fecha" type="date" max={hoy} value={traslado.fecha} onChange={(e) => setTraslado({ ...traslado, fecha: e.target.value })} /></div>
+              <div><Label htmlFor="tra-concepto">Concepto</Label><Input id="tra-concepto" maxLength={170} value={traslado.concepto} onChange={(e) => setTraslado({ ...traslado, concepto: e.target.value })} placeholder="Ej. Consignación" /></div>
+              <Button disabled={ocupado} variant="outline" onClick={guardarTraslado}>Registrar traslado</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Movimientos</CardTitle>
@@ -197,7 +299,7 @@ function Contenido() {
           </div>
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Fecha</TableHead><TableHead>Cuenta</TableHead><TableHead>Concepto</TableHead><TableHead>Origen</TableHead><TableHead className="text-right">Monto</TableHead></TableRow>
+              <TableRow><TableHead>Fecha</TableHead><TableHead>Cuenta</TableHead><TableHead>Concepto</TableHead><TableHead>Origen</TableHead><TableHead className="text-right">Monto</TableHead><TableHead /></TableRow>
             </TableHeader>
             <TableBody>
               {(pagina?.contenido ?? []).map((m) => (
@@ -207,9 +309,19 @@ function Contenido() {
                   <TableCell>{m.concepto}{m.anulado && <Badge variant="outline" className="ml-2 no-underline">Anulado</Badge>}</TableCell>
                   <TableCell>{etiquetaOrigen(m.origenTipo)}</TableCell>
                   <TableCell className="text-right">{m.tipo === "EGRESO" ? "−" : ""}{pesos(m.monto)}</TableCell>
+                  <TableCell>
+                    {m.anulado ? (m.motivoAnulacion ? <span className="text-xs no-underline">{m.motivoAnulacion}</span> : null)
+                      : puedeAnular && m.clase !== "COBRO" ? (
+                        <span className="inline-flex gap-1">
+                          <Input className="h-8 w-40" placeholder="Motivo (mín. 5)" aria-label={`Motivo para anular el movimiento ${m.id}`}
+                            value={motivos[m.id] ?? ""} onChange={(e) => setMotivos({ ...motivos, [m.id]: e.target.value })} />
+                          <Button size="sm" variant="outline" disabled={ocupado || (motivos[m.id] ?? "").trim().length < 5} onClick={() => anular(m.id)}>Anular</Button>
+                        </span>
+                      ) : null}
+                  </TableCell>
                 </TableRow>
               ))}
-              {pagina && pagina.contenido.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">No hay movimientos con estos filtros.</TableCell></TableRow>}
+              {pagina && pagina.contenido.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No hay movimientos con estos filtros.</TableCell></TableRow>}
             </TableBody>
           </Table>
           {pagina && pagina.totalPaginas > 1 && (
