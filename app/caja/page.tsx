@@ -44,6 +44,9 @@ interface Resumen {
   /** Ventas a externos que un cierre antiguo no sumó (0 o ausente en cualquier otro caso). */
   externasFueraDelCierre?: number;
   efectivoFueraDelCierre?: number;
+  /** F1 1.2: efectivo que salió de la caja ese día y neto de traslados de/hacia cuentas de efectivo. */
+  egresosEfectivo?: number;
+  trasladosEfectivo?: number;
 }
 
 interface Cierre {
@@ -204,6 +207,12 @@ function Contenido() {
               <CardHeader>
                 <CardDescription>Efectivo esperado en caja</CardDescription>
                 <CardTitle>{pesos(resumen.efectivoEsperado)}</CardTitle>
+                {(resumen.egresosEfectivo ?? 0) !== 0 || (resumen.trasladosEfectivo ?? 0) !== 0 ? (
+                  <p className="text-xs text-muted-foreground" data-testid="detalle-egresos-caja">
+                    Incluye {pesos(resumen.egresosEfectivo ?? 0)} de egresos
+                    {(resumen.trasladosEfectivo ?? 0) !== 0 ? ` y ${pesos(resumen.trasladosEfectivo ?? 0)} de traslados` : ""} en efectivo
+                  </p>
+                ) : null}
               </CardHeader>
             </Card>
             <Card>
