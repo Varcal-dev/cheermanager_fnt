@@ -14,7 +14,7 @@ import { descargarSoporte, listarSoportes, retirarSoporte, subirSoporte, type So
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-export default function SoportesPanel({ tipo, entidadId, titulo }: { tipo: "TERCERO" | "MOVIMIENTO"; entidadId: number; titulo: string }) {
+export default function SoportesPanel({ tipo, entidadId, titulo }: { tipo: "TERCERO" | "MOVIMIENTO" | "OBLIGACION"; entidadId: number; titulo: string }) {
   const { permissions } = useUser();
   const puedeVer = permissions.includes("ver_soportes");
   const puedeSubir = permissions.includes("subir_soportes");

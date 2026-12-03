@@ -70,7 +70,7 @@ export const TIPOS_CUENTA: { valor: TipoCuenta; etiqueta: string }[] = [
 ];
 
 export const etiquetaOrigen = (o: string) =>
-  o === "PAGO" ? "Pago de factura" : o === "VIAJE_ABONO" ? "Abono de viaje" : o === "EGRESO" ? "Egreso" : o === "TRASLADO" ? "Traslado" : o;
+  o === "PAGO" ? "Pago de factura" : o === "VIAJE_ABONO" ? "Abono de viaje" : o === "EGRESO" ? "Egreso" : o === "TRASLADO" ? "Traslado" : o === "PAGO_TERCERO" ? "Pago a tercero" : o;
 
 export const listarCuentas = () => api.get<Cuenta[]>("/api/tesoreria/cuentas").then((r) => r.data);
 export const crearCuenta = (b: SolicitudCuenta) => api.post<Cuenta>("/api/tesoreria/cuentas", b).then((r) => r.data);
