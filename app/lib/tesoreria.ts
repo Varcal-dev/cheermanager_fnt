@@ -44,6 +44,10 @@ export interface Movimiento {
   referencia: string | null;
   motivoAnulacion: string | null;
   enlaceId: number | null;
+  terceroId?: number | null;
+  terceroNombre?: string | null;
+  categoriaId?: number | null;
+  categoriaNombre?: string | null;
 }
 
 export interface ResultadoMovimiento {
@@ -76,7 +80,7 @@ export const asignarMapeo = (metodoPagoId: number, cuentaId: number) =>
   api.put<MapeoMetodo>(`/api/tesoreria/metodos/${metodoPagoId}`, { cuentaId }).then((r) => r.data);
 export const listarMovimientos = (p: { cuentaId?: number; desde?: string; hasta?: string; pagina: number; tamano: number }) =>
   api.get<PaginaMovimientos>("/api/tesoreria/movimientos", { params: p }).then((r) => r.data);
-export const registrarEgreso = (b: { cuentaId: number; monto: number; fecha: string; concepto: string; referencia?: string }) =>
+export const registrarEgreso = (b: { cuentaId: number; monto: number; fecha: string; concepto: string; referencia?: string; terceroId?: number; categoriaId?: number }) =>
   api.post<ResultadoMovimiento>("/api/tesoreria/egresos", b).then((r) => r.data);
 export const registrarTraslado = (b: { cuentaOrigenId: number; cuentaDestinoId: number; monto: number; fecha: string; concepto: string }) =>
   api.post<ResultadoMovimiento>("/api/tesoreria/traslados", b).then((r) => r.data);

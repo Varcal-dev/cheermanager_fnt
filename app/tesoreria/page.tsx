@@ -5,6 +5,8 @@ import { toast } from "react-toastify";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useUser } from "@/context/UserContext";
 import { getErrorMessage } from "@/lib/api";
+import SoportesPanel from "@/app/components/soportes/SoportesPanel";
+import { listarCategorias, listarTerceros, type CategoriaGasto, type Tercero } from "@/app/lib/gastos";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -30,7 +32,10 @@ function Contenido() {
   const puedeEgresar = permissions.includes("registrar_egreso");
   const puedeAnular = permissions.includes("anular_movimiento");
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
-  const [egreso, setEgreso] = useState({ cuentaId: "", monto: "", fecha: hoy, concepto: "", referencia: "" });
+  const [egreso, setEgreso] = useState({ cuentaId: "", monto: "", fecha: hoy, concepto: "", referencia: "", terceroId: "ninguno", categoriaId: "ninguna" });
+  const [terceros, setTerceros] = useState<Tercero[]>([]);
+  const [categorias, setCategorias] = useState<CategoriaGasto[]>([]);
+  const [soportesDe, setSoportesDe] = useState<{ id: number; concepto: string } | null>(null);
   const [traslado, setTraslado] = useState({ origenId: "", destinoId: "", monto: "", fecha: hoy, concepto: "" });
   const [motivos, setMotivos] = useState<Record<number, string>>({});
   const [cuentas, setCuentas] = useState<Cuenta[] | null>(null);
@@ -66,6 +71,15 @@ function Contenido() {
   }, [filtroCuenta, desde, hasta, nro]);
 
   useEffect(() => { cargarCuentas(); }, [cargarCuentas]);
+
+  // Terceros y categorías activos para clasificar los egresos. Si el usuario no tiene ver_terceros, el egreso se registra sin tercero.
+  useEffect(() => {
+    if (!puedeEgresar) return;
+    listarCategorias().then((c) => setCategorias(c.filter((x) => x.activa))).catch(() => setCategorias([]));
+    if (permissions.includes("ver_terceros")) {
+      listarTerceros({ activo: true, pagina: 0, tamano: 100 }).then((p) => setTerceros(p.contenido)).catch(() => setTerceros([]));
+    }
+  }, [puedeEgresar, permissions]);
   useEffect(() => { cargarMovimientos(); }, [cargarMovimientos]);
 
   const correr = async (fn: () => Promise<unknown>, ok: string) => {
@@ -107,8 +121,10 @@ function Contenido() {
     const ok = await registrar(() => registrarEgreso({
       cuentaId: Number(egreso.cuentaId), monto, fecha: egreso.fecha, concepto: egreso.concepto.trim(),
       referencia: egreso.referencia.trim() || undefined,
+      terceroId: egreso.terceroId === "ninguno" ? undefined : Number(egreso.terceroId),
+      categoriaId: egreso.categoriaId === "ninguna" ? undefined : Number(egreso.categoriaId),
     }), "Egreso registrado");
-    if (ok) setEgreso({ ...egreso, monto: "", concepto: "", referencia: "" });
+    if (ok) setEgreso({ ...egreso, monto: "", concepto: "", referencia: "", terceroId: "ninguno", categoriaId: "ninguna" });
   };
 
   const guardarTraslado = async () => {
@@ -251,6 +267,22 @@ function Contenido() {
               <div><Label htmlFor="egr-fecha">Fecha</Label><Input id="egr-fecha" type="date" max={hoy} value={egreso.fecha} onChange={(e) => setEgreso({ ...egreso, fecha: e.target.value })} /></div>
               <div><Label htmlFor="egr-concepto">Concepto</Label><Input id="egr-concepto" maxLength={200} value={egreso.concepto} onChange={(e) => setEgreso({ ...egreso, concepto: e.target.value })} placeholder="Ej. Compra de insumos" /></div>
               <div><Label htmlFor="egr-ref">Referencia (opcional)</Label><Input id="egr-ref" maxLength={100} value={egreso.referencia} onChange={(e) => setEgreso({ ...egreso, referencia: e.target.value })} /></div>
+              <div className="w-48">
+                <Label>Categoría (opcional)</Label>
+                <Select value={egreso.categoriaId} onValueChange={(v) => setEgreso({ ...egreso, categoriaId: v })}>
+                  <SelectTrigger aria-label="Categoría del egreso"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="ninguna">Sin categoría</SelectItem>{categorias.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.nombre}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              {terceros.length > 0 && (
+                <div className="w-52">
+                  <Label>Tercero (opcional)</Label>
+                  <Select value={egreso.terceroId} onValueChange={(v) => setEgreso({ ...egreso, terceroId: v })}>
+                    <SelectTrigger aria-label="Tercero del egreso"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="ninguno">Sin tercero</SelectItem>{terceros.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.nombre}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              )}
               <Button disabled={ocupado} onClick={guardarEgreso}>Registrar egreso</Button>
             </div>
             <div className="flex flex-wrap items-end gap-2 rounded-md border p-3">
@@ -299,7 +331,7 @@ function Contenido() {
           </div>
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Fecha</TableHead><TableHead>Cuenta</TableHead><TableHead>Concepto</TableHead><TableHead>Origen</TableHead><TableHead className="text-right">Monto</TableHead><TableHead /></TableRow>
+              <TableRow><TableHead>Fecha</TableHead><TableHead>Cuenta</TableHead><TableHead>Concepto</TableHead><TableHead>Origen</TableHead><TableHead>Clasificación</TableHead><TableHead className="text-right">Monto</TableHead><TableHead /></TableRow>
             </TableHeader>
             <TableBody>
               {(pagina?.contenido ?? []).map((m) => (
@@ -308,8 +340,12 @@ function Contenido() {
                   <TableCell>{m.cuentaNombre}</TableCell>
                   <TableCell>{m.concepto}{m.anulado && <Badge variant="outline" className="ml-2 no-underline">Anulado</Badge>}</TableCell>
                   <TableCell>{etiquetaOrigen(m.origenTipo)}</TableCell>
+                  <TableCell className="text-xs">{[m.categoriaNombre, m.terceroNombre].filter(Boolean).join(" · ")}</TableCell>
                   <TableCell className="text-right">{m.tipo === "EGRESO" ? "−" : ""}{pesos(m.monto)}</TableCell>
                   <TableCell>
+                    {m.clase === "EGRESO" && (
+                      <Button size="sm" variant="outline" className="mr-1 no-underline" onClick={() => setSoportesDe({ id: m.id, concepto: m.concepto })}>Soportes</Button>
+                    )}
                     {m.anulado ? (m.motivoAnulacion ? <span className="text-xs no-underline">{m.motivoAnulacion}</span> : null)
                       : puedeAnular && m.clase !== "COBRO" ? (
                         <span className="inline-flex gap-1">
@@ -321,7 +357,7 @@ function Contenido() {
                   </TableCell>
                 </TableRow>
               ))}
-              {pagina && pagina.contenido.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No hay movimientos con estos filtros.</TableCell></TableRow>}
+              {pagina && pagina.contenido.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No hay movimientos con estos filtros.</TableCell></TableRow>}
             </TableBody>
           </Table>
           {pagina && pagina.totalPaginas > 1 && (
@@ -335,6 +371,8 @@ function Contenido() {
           )}
         </CardContent>
       </Card>
+
+      {soportesDe && <SoportesPanel tipo="MOVIMIENTO" entidadId={soportesDe.id} titulo={soportesDe.concepto} />}
     </div>
   );
 }
