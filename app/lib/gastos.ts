@@ -61,7 +61,7 @@ export interface SolicitudCategoria {
 
 export interface Soporte {
   id: number;
-  entidadTipo: "TERCERO" | "MOVIMIENTO";
+  entidadTipo: "TERCERO" | "MOVIMIENTO" | "OBLIGACION";
   entidadId: number;
   nombreOriginal: string;
   tipoMime: string;
