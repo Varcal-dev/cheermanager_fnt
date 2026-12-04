@@ -13,15 +13,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import SoportesPanel from "@/app/components/soportes/SoportesPanel";
+import RecurrentesPanel from "@/app/components/gastos/RecurrentesPanel";
 import { listarCategorias, listarTerceros, type CategoriaGasto, type Tercero } from "@/app/lib/gastos";
 import { listarCuentas, type Cuenta } from "@/app/lib/tesoreria";
 import {
-  ESTADOS_GASTO, TIPOS_SOPORTE_GASTO, anularGasto, anularPagoTercero, aplicarPago, crearGasto, etiquetaEstadoGasto,
+  ESTADOS_GASTO, TIPOS_SOPORTE_GASTO, anularGasto, anularPagoTercero, aplicarPago, aprobarGasto, rechazarGasto, crearGasto, etiquetaEstadoGasto,
   listarGastos, listarPagosTercero, pagarGasto, saldoTercero,
   type Gasto, type PagoTercero, type PaginaGastos, type SaldoTercero, type TipoSoporteGasto,
 } from "@/app/lib/gastos-pagos";
 
-// Gastos y cuentas por pagar: ver_gastos (consultar), registrar_gasto, pagar_gasto y anular_gasto.
+// Gastos y cuentas por pagar: ver_gastos (consultar), registrar_gasto, pagar_gasto, anular_gasto y aprobar_gasto.
 // El saldo y el estado los calcula el servidor; aquí no se digitan. Nada se borra: se anula con motivo.
 
 const TAMANO = 20;
@@ -34,10 +35,10 @@ const NUEVO = {
   tipoSoporte: "RECIBO" as TipoSoporteGasto, numeroSoporte: "", cufe: "", pagarAhora: false, cuentaId: "", fechaPago: "", referencia: "",
 };
 
-type Accion = { tipo: "pagar" | "anular" | "soportes"; gasto: Gasto } | null;
+type Accion = { tipo: "pagar" | "anular" | "soportes" | "aprobar" | "rechazar"; gasto: Gasto } | null;
 
 function colorEstado(e: string): "default" | "secondary" | "destructive" | "outline" {
-  return e === "VENCIDA" ? "destructive" : e === "PAGADA" ? "secondary" : e === "ANULADA" ? "outline" : "default";
+  return e === "VENCIDA" ? "destructive" : e === "PAGADA" ? "secondary" : e === "ANULADA" || e === "RECHAZADA" ? "outline" : e === "POR_APROBAR" ? "secondary" : "default";
 }
 
 function Contenido() {
@@ -45,6 +46,7 @@ function Contenido() {
   const puedeRegistrar = permissions.includes("registrar_gasto");
   const puedePagar = permissions.includes("pagar_gasto");
   const puedeAnular = permissions.includes("anular_gasto");
+  const puedeAprobar = permissions.includes("aprobar_gasto");
   const [pagina, setPagina] = useState<PaginaGastos | null>(null);
   const [q, setQ] = useState("");
   const [estado, setEstado] = useState("todos");
@@ -60,6 +62,7 @@ function Contenido() {
   const [pagosTercero, setPagosTercero] = useState<PagoTercero[]>([]);
   const [motivoPago, setMotivoPago] = useState<Record<number, string>>({});
   const [anticipo, setAnticipo] = useState({ terceroId: "", cuentaId: "", fecha: hoyISO(), monto: "", referencia: "" });
+  const [ajuste, setAjuste] = useState({ subtotal: "", iva: "", retenciones: "" });
   const [ocupado, setOcupado] = useState(false);
 
   const cargar = useCallback(async () => {
@@ -122,8 +125,9 @@ function Contenido() {
     if (ok) setForm({ ...NUEVO, fechaEmision: hoyISO(), fechaPago: hoyISO(), tipoSoporte: form.tipoSoporte });
   };
 
-  const abrir = async (tipo: "pagar" | "anular" | "soportes", g: Gasto) => {
+  const abrir = async (tipo: "pagar" | "anular" | "soportes" | "aprobar" | "rechazar", g: Gasto) => {
     setAccion({ tipo, gasto: g });
+    setAjuste({ subtotal: String(g.subtotal), iva: String(g.iva), retenciones: String(g.retenciones) });
     setPago({ cuentaId: "", fecha: hoyISO(), monto: String(g.saldo), referencia: "", motivo: "" });
     setSaldo(null);
     setAFavor([]);
@@ -168,6 +172,26 @@ function Contenido() {
   const anular = async () => {
     if (!accion) return;
     const ok = await ejecutar(() => anularGasto(accion.gasto.id, pago.motivo.trim()), "Gasto anulado");
+    if (ok) setAccion(null);
+  };
+
+  const totalAjuste = num(ajuste.subtotal) + num(ajuste.iva) - num(ajuste.retenciones);
+
+  const aprobar = async () => {
+    if (!accion) return;
+    if (totalAjuste <= 0) return void toast.error("El total debe ser mayor a cero");
+    const g = accion.gasto;
+    const cambio = num(ajuste.subtotal) !== g.subtotal || num(ajuste.iva) !== g.iva || num(ajuste.retenciones) !== g.retenciones;
+    const ok = await ejecutar(
+      () => aprobarGasto(g.id, cambio ? { subtotal: num(ajuste.subtotal), iva: num(ajuste.iva), retenciones: num(ajuste.retenciones) } : undefined),
+      "Gasto aprobado",
+    );
+    if (ok) setAccion(null);
+  };
+
+  const rechazar = async () => {
+    if (!accion) return;
+    const ok = await ejecutar(() => rechazarGasto(accion.gasto.id, pago.motivo.trim()), "Gasto rechazado");
     if (ok) setAccion(null);
   };
 
@@ -277,6 +301,7 @@ function Contenido() {
                   <TableCell>{g.terceroNombre}</TableCell>
                   <TableCell>
                     {g.concepto}
+                    {g.recurrenteId && <span className="ml-1 text-xs text-muted-foreground">· recurrente {g.periodo}</span>}
                     {g.categoriaNombre && <span className="ml-1 text-xs text-muted-foreground">· {g.categoriaNombre}</span>}
                     {g.advertencia && <span className="block text-xs text-amber-600">{g.advertencia}</span>}
                   </TableCell>
@@ -284,9 +309,11 @@ function Contenido() {
                   <TableCell className="text-right">{cop(g.saldo)}</TableCell>
                   <TableCell><Badge variant={colorEstado(g.estado)}>{etiquetaEstadoGasto(g.estado)}</Badge></TableCell>
                   <TableCell className="space-x-1 whitespace-nowrap">
-                    {(puedePagar || puedeAnular) && !g.anulada && <Button size="sm" variant={g.saldo > 0 && puedePagar ? "default" : "outline"} onClick={() => abrir("pagar", g)}>{g.saldo > 0 && puedePagar ? "Pagar" : "Pagos"}</Button>}
+                    {g.estado === "POR_APROBAR" && puedeAprobar && <Button size="sm" onClick={() => abrir("aprobar", g)}>Aprobar</Button>}
+                    {g.estado === "POR_APROBAR" && puedeAprobar && <Button size="sm" variant="outline" onClick={() => abrir("rechazar", g)}>Rechazar</Button>}
+                    {(puedePagar || puedeAnular) && !g.anulada && g.estado !== "POR_APROBAR" && <Button size="sm" variant={g.saldo > 0 && puedePagar ? "default" : "outline"} onClick={() => abrir("pagar", g)}>{g.saldo > 0 && puedePagar ? "Pagar" : "Pagos"}</Button>}
                     <Button size="sm" variant="outline" onClick={() => abrir("soportes", g)}>Soportes</Button>
-                    {puedeAnular && !g.anulada && <Button size="sm" variant="outline" onClick={() => abrir("anular", g)}>Anular</Button>}
+                    {puedeAnular && !g.anulada && g.estado !== "POR_APROBAR" && <Button size="sm" variant="outline" onClick={() => abrir("anular", g)}>Anular</Button>}
                   </TableCell>
                 </TableRow>
               ))}
@@ -370,7 +397,40 @@ function Contenido() {
         </Card>
       )}
 
+      {accion?.tipo === "aprobar" && (
+        <Card data-testid="panel-aprobar">
+          <CardHeader>
+            <CardTitle>Aprobar «{accion.gasto.concepto}»</CardTitle>
+            <CardDescription>Mientras está pendiente puedes corregir los valores. Una vez aprobado, el valor queda fijo y el gasto se puede pagar.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-end gap-2">
+            <div className="w-32"><Label htmlFor="ap-subtotal">Subtotal</Label><Input id="ap-subtotal" inputMode="decimal" value={ajuste.subtotal} onChange={(e) => setAjuste({ ...ajuste, subtotal: e.target.value })} /></div>
+            <div className="w-28"><Label htmlFor="ap-iva">IVA</Label><Input id="ap-iva" inputMode="decimal" value={ajuste.iva} onChange={(e) => setAjuste({ ...ajuste, iva: e.target.value })} /></div>
+            <div className="w-28"><Label htmlFor="ap-ret">Retenciones</Label><Input id="ap-ret" inputMode="decimal" value={ajuste.retenciones} onChange={(e) => setAjuste({ ...ajuste, retenciones: e.target.value })} /></div>
+            <div className="w-36"><Label>Total</Label><p className="flex h-9 items-center font-semibold" data-testid="total-aprobar">{cop(totalAjuste)}</p></div>
+            <Button disabled={ocupado} onClick={aprobar}>Confirmar aprobación</Button>
+            <Button variant="outline" onClick={() => setAccion(null)}>Cancelar</Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {accion?.tipo === "rechazar" && (
+        <Card data-testid="panel-rechazar">
+          <CardHeader>
+            <CardTitle>Rechazar «{accion.gasto.concepto}»</CardTitle>
+            <CardDescription>El gasto queda en el historial como rechazado y ese periodo no se vuelve a generar.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-end gap-2">
+            <div className="min-w-64 flex-1"><Label htmlFor="r-motivo">Motivo</Label><Input id="r-motivo" maxLength={300} value={pago.motivo} onChange={(e) => setPago({ ...pago, motivo: e.target.value })} /></div>
+            <Button disabled={ocupado || pago.motivo.trim().length < 5} onClick={rechazar}>Rechazar gasto</Button>
+            <Button variant="outline" onClick={() => setAccion(null)}>Cancelar</Button>
+          </CardContent>
+        </Card>
+      )}
+
       {accion?.tipo === "soportes" && <SoportesPanel tipo="OBLIGACION" entidadId={accion.gasto.id} titulo={accion.gasto.concepto} />}
+
+      <RecurrentesPanel puedeGestionar={puedeRegistrar} terceros={terceros} categorias={categorias} onGenerado={cargar} />
 
       {puedePagar && (
         <Card>

@@ -3,7 +3,7 @@ import type { PaginaTerceros } from "@/app/lib/gastos";
 
 // Gastos y cuentas por pagar (F1 1.4): obligaciones, pagos, abonos y anticipos.
 
-export type EstadoGasto = "PENDIENTE" | "PARCIAL" | "PAGADA" | "VENCIDA" | "ANULADA";
+export type EstadoGasto = "POR_APROBAR" | "PENDIENTE" | "PARCIAL" | "PAGADA" | "VENCIDA" | "ANULADA" | "RECHAZADA";
 export type TipoSoporteGasto = "FACTURA_ELECTRONICA" | "DOCUMENTO_SOPORTE" | "CUENTA_COBRO" | "RECIBO" | "SIN_SOPORTE";
 
 export const TIPOS_SOPORTE_GASTO: { valor: TipoSoporteGasto; etiqueta: string }[] = [
@@ -15,6 +15,7 @@ export const TIPOS_SOPORTE_GASTO: { valor: TipoSoporteGasto; etiqueta: string }[
 ];
 
 export const ESTADOS_GASTO: { valor: EstadoGasto; etiqueta: string }[] = [
+  { valor: "POR_APROBAR", etiqueta: "Por aprobar" },
   { valor: "PENDIENTE", etiqueta: "Pendiente" },
   { valor: "PARCIAL", etiqueta: "Pago parcial" },
   { valor: "VENCIDA", etiqueta: "Vencida" },
@@ -22,7 +23,8 @@ export const ESTADOS_GASTO: { valor: EstadoGasto; etiqueta: string }[] = [
   { valor: "ANULADA", etiqueta: "Anulada" },
 ];
 
-export const etiquetaEstadoGasto = (e: string) => ESTADOS_GASTO.find((x) => x.valor === e)?.etiqueta ?? e;
+export const etiquetaEstadoGasto = (e: string) =>
+  e === "RECHAZADA" ? "Rechazada" : ESTADOS_GASTO.find((x) => x.valor === e)?.etiqueta ?? e;
 
 export interface Gasto {
   id: number;
@@ -46,6 +48,9 @@ export interface Gasto {
   advertencia: string | null;
   anulada: boolean;
   motivoAnulacion: string | null;
+  recurrenteId: number | null;
+  periodo: string | null;
+  estadoAprobacion: "APROBADA" | "PENDIENTE" | "RECHAZADA";
 }
 
 export type PaginaGastos = Omit<PaginaTerceros, "contenido"> & { contenido: Gasto[] };
@@ -105,3 +110,8 @@ export const aplicarPago = (pagoId: number, aplicaciones: { obligacionId: number
 export const anularPagoTercero = (id: number, motivo: string) => api.post<PagoTercero>(`/api/gastos/pagos/${id}/anular`, { motivo }).then((r) => r.data);
 export const listarPagosTercero = (terceroId: number) => api.get<PagoTercero[]>(`/api/gastos/terceros/${terceroId}/pagos`).then((r) => r.data);
 export const saldoTercero = (terceroId: number) => api.get<SaldoTercero>(`/api/gastos/terceros/${terceroId}/saldo`).then((r) => r.data);
+
+// Aprobación (F1 1.5): quien aprueba puede corregir los valores mientras el gasto está pendiente.
+export const aprobarGasto = (id: number, ajuste?: { subtotal: number; iva: number; retenciones: number }) =>
+  api.post<Gasto>(`/api/gastos/${id}/aprobar`, ajuste ?? {}).then((r) => r.data);
+export const rechazarGasto = (id: number, motivo: string) => api.post<Gasto>(`/api/gastos/${id}/rechazar`, { motivo }).then((r) => r.data);
