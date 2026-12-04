@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-// Conciliación de pagos no efectivo contra el extracto del banco. Permiso: conciliar_pagos.
+// Conciliación de ingresos y egresos no efectivo contra el extracto del banco. Permiso: conciliar_pagos.
 
 interface PagoFila {
   id: number;
@@ -26,13 +26,32 @@ interface PagoFila {
   conciliadoEn: string | null;
 }
 
+// Movimiento de dinero conciliable: egreso, pago a tercero, abono de viaje o traslado de una cuenta no efectivo (1.6).
+interface MovimientoFila {
+  id: number;
+  cuentaId: number;
+  cuentaNombre: string | null;
+  fecha: string;
+  monto: number;
+  tipo: "INGRESO" | "EGRESO";
+  concepto: string;
+  origenTipo: string;
+  referencia: string | null;
+  conciliado: boolean;
+  conciliadoEn: string | null;
+}
+
+// Una sugerencia cruza una línea del extracto con un pago (pagoId) o con un movimiento (movimientoId). El valor trae
+// el signo del extracto: negativo = salida de dinero.
 interface Sugerencia {
   fila: number;
   fecha: string;
   valor: number;
   descripcion: string;
   referencia: string;
-  pagoId: number;
+  pagoId: number | null;
+  movimientoId?: number | null;
+  detalleMovimiento?: string | null;
   criterio: "REFERENCIA" | "MONTO_FECHA" | "AMBIGUA";
   diasDiferencia: number;
 }
@@ -52,6 +71,7 @@ interface Informe {
   sugerencias: Sugerencia[];
   lineasSinPago: LineaSinPago[];
   pagosSinLinea: PagoFila[];
+  movimientosSinLinea?: MovimientoFila[];
 }
 
 function fechaLocal(d: Date): string {
@@ -72,14 +92,16 @@ function Contenido() {
   const [hasta, setHasta] = useState(fechaLocal(hoy));
   const [filtro, setFiltro] = useState<"pendientes" | "conciliados" | "todos">("pendientes");
   const [pagos, setPagos] = useState<PagoFila[]>([]);
+  const [movs, setMovs] = useState<MovimientoFila[]>([]);
   const [seleccion, setSeleccion] = useState<Set<number>>(new Set());
+  const [seleccionMov, setSeleccionMov] = useState<Set<number>>(new Set());
   const [cargando, setCargando] = useState(false);
   const [editando, setEditando] = useState<{ id: number; valor: string } | null>(null);
 
   const entrada = useRef<HTMLInputElement>(null);
   const [archivo, setArchivo] = useState<File | null>(null);
   const [informe, setInforme] = useState<Informe | null>(null);
-  const [aceptadas, setAceptadas] = useState<Set<number>>(new Set()); // ids de pago aceptados
+  const [aceptadas, setAceptadas] = useState<Set<number>>(new Set()); // filas del extracto aceptadas
 
   const cargar = useCallback(async () => {
     if (!desde || !hasta) return;
@@ -88,11 +110,16 @@ function Contenido() {
       const params: Record<string, string> = { desde, hasta };
       if (filtro === "pendientes") params.conciliado = "false";
       if (filtro === "conciliados") params.conciliado = "true";
-      const { data } = await api.get<PagoFila[]>("/api/conciliacion/pagos", { params });
-      setPagos(data);
+      const [pagosR, movsR] = await Promise.all([
+        api.get<PagoFila[]>("/api/conciliacion/pagos", { params }),
+        api.get<MovimientoFila[]>("/api/conciliacion/movimientos", { params }),
+      ]);
+      setPagos(pagosR.data);
+      setMovs(movsR.data);
       setSeleccion(new Set());
+      setSeleccionMov(new Set());
     } catch (e) {
-      toast.error(getErrorMessage(e, "No se pudieron cargar los pagos"));
+      toast.error(getErrorMessage(e, "No se pudieron cargar los pagos y movimientos"));
     } finally {
       setCargando(false);
     }
@@ -120,6 +147,24 @@ function Contenido() {
     }
   }
 
+  async function marcarMovimientos(ids: number[], conciliado: boolean) {
+    if (ids.length === 0) return false;
+    try {
+      await api.post("/api/conciliacion/marcar-movimientos", { ids, conciliado });
+      return true;
+    } catch (e) {
+      toast.error(getErrorMessage(e, "No se pudo actualizar"));
+      return false;
+    }
+  }
+
+  async function marcarSeleccionMov(conciliado: boolean) {
+    if (await marcarMovimientos(Array.from(seleccionMov), conciliado)) {
+      toast.success(conciliado ? "Movimientos conciliados" : "Conciliación retirada");
+      await cargar();
+    }
+  }
+
   async function guardarReferencia() {
     if (!editando) return;
     try {
@@ -140,7 +185,7 @@ function Contenido() {
       const { data } = await api.post<Informe>("/api/conciliacion/extracto", datos);
       setInforme(data);
       // Se aceptan de antemano solo las sugerencias seguras; las dudosas las decide la persona.
-      setAceptadas(new Set(data.sugerencias.filter((s) => s.criterio !== "AMBIGUA").map((s) => s.pagoId)));
+      setAceptadas(new Set(data.sugerencias.filter((s) => s.criterio !== "AMBIGUA").map((s) => s.fila)));
     } catch (e) {
       toast.error(getErrorMessage(e, "No se pudo analizar el extracto"));
     } finally {
@@ -149,8 +194,13 @@ function Contenido() {
   }
 
   async function confirmarSugerencias() {
-    if (await marcar(Array.from(aceptadas), true)) {
-      toast.success(`${aceptadas.size} pago(s) conciliado(s)`);
+    const elegidas = (informe?.sugerencias ?? []).filter((s) => aceptadas.has(s.fila));
+    const idsPago = elegidas.flatMap((s) => (s.pagoId != null ? [s.pagoId] : []));
+    const idsMov = elegidas.flatMap((s) => (s.movimientoId != null ? [s.movimientoId] : []));
+    const okPagos = idsPago.length === 0 || (await marcar(idsPago, true));
+    const okMovs = okPagos && (idsMov.length === 0 || (await marcarMovimientos(idsMov, true)));
+    if (okPagos && okMovs) {
+      toast.success(`${elegidas.length} línea(s) conciliada(s)`);
       setInforme(null);
       setArchivo(null);
       if (entrada.current) entrada.current.value = "";
@@ -174,8 +224,9 @@ function Contenido() {
       <div>
         <h1 className="text-2xl font-semibold">Conciliación</h1>
         <p className="text-sm text-muted-foreground">
-          Verifica los pagos por transferencia, Nequi, tarjeta u otros medios contra el extracto del banco. El efectivo se verifica en el
-          cierre de caja. Conciliar no cambia montos ni estados: solo deja constancia de quién verificó y cuándo.
+          Verifica contra el extracto del banco lo que entra y sale por transferencia, Nequi, tarjeta u otros medios: pagos, egresos, pagos
+          a terceros y traslados. El efectivo se verifica en el cierre de caja. Conciliar no cambia montos ni estados: solo deja
+          constancia de quién verificó y cuándo. Un movimiento conciliado no se puede anular hasta quitarle la conciliación.
         </p>
       </div>
 
@@ -183,8 +234,8 @@ function Contenido() {
         <CardHeader>
           <CardTitle className="text-base">Cruzar con el extracto del banco</CardTitle>
           <CardDescription>
-            Sube el extracto en CSV (columnas fecha y valor; también se leen descripción y referencia). El sistema solo sugiere: nada
-            se concilia hasta que confirmes.
+            Sube el extracto en CSV (columnas fecha y valor; también se leen descripción y referencia). Las entradas llevan valor
+            positivo y las salidas, negativo. El sistema solo sugiere: nada se concilia hasta que confirmes.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -207,10 +258,10 @@ function Contenido() {
           {informe && (
             <div className="space-y-4">
               <p className="text-sm">
-                {informe.lineasLeidas} ingreso(s) leído(s)
-                {informe.lineasIgnoradas > 0 && ` · ${informe.lineasIgnoradas} fila(s) omitida(s) (egresos, ceros o con error)`} ·{" "}
-                {informe.sugerencias.length} coincidencia(s) · {informe.lineasSinPago.length} sin pago · {informe.pagosSinLinea.length} pago(s)
-                sin línea en el extracto
+                {informe.lineasLeidas} línea(s) leída(s)
+                {informe.lineasIgnoradas > 0 && ` · ${informe.lineasIgnoradas} fila(s) omitida(s) (ceros o con error)`} ·{" "}
+                {informe.sugerencias.length} coincidencia(s) · {informe.lineasSinPago.length} sin registro en el sistema ·{" "}
+                {informe.pagosSinLinea.length + (informe.movimientosSinLinea?.length ?? 0)} registro(s) sin línea en el extracto
               </p>
               {informe.avisos.length > 0 && (
                 <ul className="list-disc pl-5 text-xs text-muted-foreground">
@@ -228,7 +279,7 @@ function Contenido() {
                       <TableHead>Fila</TableHead>
                       <TableHead>Extracto</TableHead>
                       <TableHead className="text-right">Valor</TableHead>
-                      <TableHead>Pago (factura)</TableHead>
+                      <TableHead>Pago o movimiento</TableHead>
                       <TableHead>Criterio</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -237,8 +288,8 @@ function Contenido() {
                       <TableRow key={s.fila}>
                         <TableCell>
                           <Checkbox
-                            checked={aceptadas.has(s.pagoId)}
-                            onCheckedChange={() => alternar(aceptadas, s.pagoId, setAceptadas)}
+                            checked={aceptadas.has(s.fila)}
+                            onCheckedChange={() => alternar(aceptadas, s.fila, setAceptadas)}
                             aria-label={`Aceptar fila ${s.fila}`}
                           />
                         </TableCell>
@@ -249,8 +300,14 @@ function Contenido() {
                         </TableCell>
                         <TableCell className="text-right">{moneda.format(s.valor)}</TableCell>
                         <TableCell className="text-sm">
-                          #{s.pagoId}
-                          {pagoPorId.get(s.pagoId) ? ` · ${pagoPorId.get(s.pagoId)!.numeroFactura}` : ""}
+                          {s.movimientoId != null ? (
+                            <>Movimiento #{s.movimientoId}{s.detalleMovimiento ? ` · ${s.detalleMovimiento}` : ""}</>
+                          ) : (
+                            <>
+                              #{s.pagoId}
+                              {s.pagoId != null && pagoPorId.get(s.pagoId) ? ` · ${pagoPorId.get(s.pagoId)!.numeroFactura}` : ""}
+                            </>
+                          )}
                           {s.diasDiferencia > 0 && <span className="text-muted-foreground"> · {s.diasDiferencia} día(s) de diferencia</span>}
                         </TableCell>
                         <TableCell>
@@ -263,15 +320,16 @@ function Contenido() {
               )}
               {informe.sugerencias.length > 0 && (
                 <Button onClick={confirmarSugerencias} disabled={aceptadas.size === 0}>
-                  Conciliar {aceptadas.size} pago(s) marcado(s)
+                  Conciliar {aceptadas.size} línea(s) marcada(s)
                 </Button>
               )}
 
               {informe.lineasSinPago.length > 0 && (
                 <div>
-                  <h3 className="mb-1 text-sm font-medium">En el extracto, sin pago registrado</h3>
+                  <h3 className="mb-1 text-sm font-medium">En el extracto, sin registro en el sistema</h3>
                   <p className="mb-2 text-xs text-muted-foreground">
-                    Dinero que entró al banco y no aparece en el sistema: registra el pago o revisa si es de otro concepto.
+                    Dinero que entró o salió del banco y no aparece en el sistema (por ejemplo, comisiones o gastos sin registrar):
+                    regístralo o revisa si es de otro concepto.
                   </p>
                   <Table>
                     <TableBody>
@@ -282,6 +340,28 @@ function Contenido() {
                           <TableCell>{l.descripcion || "—"}</TableCell>
                           <TableCell>{l.referencia || "—"}</TableCell>
                           <TableCell className="text-right">{moneda.format(l.valor)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+
+              {(informe.movimientosSinLinea?.length ?? 0) > 0 && (
+                <div>
+                  <h3 className="mb-1 text-sm font-medium">Movimientos del sistema sin línea en el extracto</h3>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Egresos, pagos a terceros o traslados del mismo periodo que no se ven en el banco: confirma que el dinero se movió.
+                  </p>
+                  <Table>
+                    <TableBody>
+                      {informe.movimientosSinLinea!.map((m) => (
+                        <TableRow key={m.id}>
+                          <TableCell>#{m.id}</TableCell>
+                          <TableCell>{m.fecha}</TableCell>
+                          <TableCell>{m.cuentaNombre ?? "—"}</TableCell>
+                          <TableCell>{m.concepto}</TableCell>
+                          <TableCell className="text-right">{moneda.format(m.tipo === "EGRESO" ? -m.monto : m.monto)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -422,6 +502,62 @@ function Contenido() {
                     <TableCell>
                       {p.conciliado ? <Badge>Conciliado</Badge> : <Badge variant="outline">Sin conciliar</Badge>}
                     </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card data-testid="movimientos-no-efectivo">
+        <CardHeader>
+          <CardTitle className="text-base">Movimientos no efectivo</CardTitle>
+          <CardDescription>
+            Egresos, pagos a terceros, abonos de viaje y traslados de bancos y billeteras, con las fechas y el filtro de arriba. Los
+            cobros de pagos se concilian en la tabla de pagos.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => marcarSeleccionMov(true)} disabled={seleccionMov.size === 0}>
+              Conciliar movimientos seleccionados ({seleccionMov.size})
+            </Button>
+            <Button variant="outline" onClick={() => marcarSeleccionMov(false)} disabled={seleccionMov.size === 0}>
+              Quitar conciliación a los movimientos
+            </Button>
+          </div>
+          {movs.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No hay movimientos para mostrar con estos filtros.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10" />
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Cuenta</TableHead>
+                  <TableHead>Concepto</TableHead>
+                  <TableHead>Referencia</TableHead>
+                  <TableHead className="text-right">Valor</TableHead>
+                  <TableHead>Estado</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {movs.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell>
+                      <Checkbox
+                        checked={seleccionMov.has(m.id)}
+                        onCheckedChange={() => alternar(seleccionMov, m.id, setSeleccionMov)}
+                        aria-label={`Seleccionar movimiento ${m.id}`}
+                      />
+                    </TableCell>
+                    <TableCell>{m.fecha}</TableCell>
+                    <TableCell>{m.cuentaNombre ?? "—"}</TableCell>
+                    <TableCell>{m.concepto}</TableCell>
+                    <TableCell>{m.referencia ?? "—"}</TableCell>
+                    <TableCell className="text-right">{moneda.format(m.tipo === "EGRESO" ? -m.monto : m.monto)}</TableCell>
+                    <TableCell>{m.conciliado ? <Badge>Conciliado</Badge> : <Badge variant="outline">Sin conciliar</Badge>}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
