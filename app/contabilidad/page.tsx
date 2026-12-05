@@ -13,11 +13,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { listarCategorias, type CategoriaGasto } from "@/app/lib/gastos";
 import {
-  entregarPeriodo, guardarCodigoContable, obtenerFlujo, obtenerPeriodo, reabrirPeriodo, type Flujo, type VistaPeriodo,
+  descargarPaquete, entregarPeriodo, guardarCodigoContable, mensajeDeBlob, obtenerFlujo, obtenerPeriodo, reabrirPeriodo, type Flujo, type VistaPeriodo,
 } from "@/app/lib/contabilidad";
 
 // Flujo de caja mensual y entrega del mes al contador. Permisos: ver_tesoreria (ver), cerrar_periodo (entregar),
-// reabrir_periodo (reabrir), editar_codigo_contable (códigos de las categorías).
+// reabrir_periodo (reabrir), editar_codigo_contable (códigos de las categorías), descargar_paquete_contable (ZIP del mes entregado).
 
 const moneda = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
 
@@ -37,6 +37,7 @@ function Contenido() {
   const puedeCerrar = permissions.includes("cerrar_periodo");
   const puedeReabrir = permissions.includes("reabrir_periodo");
   const puedeCodigos = permissions.includes("editar_codigo_contable");
+  const puedePaquete = permissions.includes("descargar_paquete_contable");
   const [periodo, setPeriodo] = useState(mesAnterior());
   const [flujo, setFlujo] = useState<Flujo | null>(null);
   const [vista, setVista] = useState<VistaPeriodo | null>(null);
@@ -86,6 +87,18 @@ function Contenido() {
     }
   };
 
+  const bajarPaquete = async () => {
+    if (!vista) return;
+    setOcupado(true);
+    try {
+      await descargarPaquete(periodo, vista.periodo.version);
+    } catch (e) {
+      toast.error(await mensajeDeBlob(e, "No se pudo descargar el paquete"));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
   const guardarCodigo = async (id: number) => {
     setOcupado(true);
     try {
@@ -124,6 +137,9 @@ function Contenido() {
             <Button disabled={ocupado || !vista.puedeEntregar} onClick={() => ejecutar(() => entregarPeriodo(periodo), "Mes entregado al contador")}>
               Entregar mes al contador
             </Button>
+          )}
+          {vista && entregado && puedePaquete && (
+            <Button disabled={ocupado} onClick={bajarPaquete}>Descargar paquete (ZIP)</Button>
           )}
           {vista && entregado && puedeReabrir && !reabriendo && (
             <Button variant="outline" disabled={ocupado} onClick={() => setReabriendo(true)}>Reabrir mes</Button>
