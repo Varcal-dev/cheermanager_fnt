@@ -6,6 +6,8 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { useUser } from "@/context/UserContext";
 import { getErrorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import RepartoEditor, { REPARTO_VACIO, aLineas, errorReparto, type EstadoReparto } from "@/app/components/gastos/RepartoEditor";
+import { guardarReparto, listarCentros, obtenerReparto, type Centro } from "@/app/lib/centros";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +37,7 @@ const NUEVO = {
   tipoSoporte: "RECIBO" as TipoSoporteGasto, numeroSoporte: "", cufe: "", pagarAhora: false, cuentaId: "", fechaPago: "", referencia: "",
 };
 
-type Accion = { tipo: "pagar" | "anular" | "soportes" | "aprobar" | "rechazar"; gasto: Gasto } | null;
+type Accion = { tipo: "pagar" | "anular" | "soportes" | "aprobar" | "rechazar" | "reparto"; gasto: Gasto } | null;
 
 function colorEstado(e: string): "default" | "secondary" | "destructive" | "outline" {
   return e === "VENCIDA" ? "destructive" : e === "PAGADA" ? "secondary" : e === "ANULADA" || e === "RECHAZADA" ? "outline" : e === "POR_APROBAR" ? "secondary" : "default";
@@ -64,6 +66,9 @@ function Contenido() {
   const [anticipo, setAnticipo] = useState({ terceroId: "", cuentaId: "", fecha: hoyISO(), monto: "", referencia: "" });
   const [ajuste, setAjuste] = useState({ subtotal: "", iva: "", retenciones: "" });
   const [ocupado, setOcupado] = useState(false);
+  const [centros, setCentros] = useState<Centro[]>([]);
+  const [repartoNuevo, setRepartoNuevo] = useState<EstadoReparto>(REPARTO_VACIO);
+  const [repartoGasto, setRepartoGasto] = useState<EstadoReparto>(REPARTO_VACIO);
 
   const cargar = useCallback(async () => {
     try {
@@ -82,6 +87,7 @@ function Contenido() {
     if (permissions.includes("ver_terceros")) listarTerceros({ activo: true, pagina: 0, tamano: 100 }).then((p) => setTerceros(p.contenido)).catch(() => setTerceros([]));
     listarCategorias().then((c) => setCategorias(c.filter((x) => x.activa))).catch(() => setCategorias([]));
     listarCuentas().then((c) => setCuentas(c.filter((x) => x.activa))).catch(() => setCuentas([]));
+    listarCentros().then(setCentros).catch(() => setCentros([]));
   }, [puedeRegistrar, puedePagar, permissions]);
 
   const totalNuevo = useMemo(() => num(form.subtotal) + num(form.iva) - num(form.retenciones), [form.subtotal, form.iva, form.retenciones]);
@@ -108,6 +114,8 @@ function Contenido() {
     if (!form.fechaVencimiento) return void toast.error("Indica la fecha de vencimiento");
     if (totalNuevo <= 0) return void toast.error("El total debe ser mayor a cero");
     if (form.pagarAhora && !form.cuentaId) return void toast.error("Elige la cuenta desde la que se paga");
+    const errReparto = errorReparto(repartoNuevo, totalNuevo);
+    if (errReparto) return void toast.error(errReparto);
     const ok = await ejecutar(() => crearGasto({
       terceroId: Number(form.terceroId),
       categoriaId: form.categoriaId === "ninguna" ? undefined : Number(form.categoriaId),
@@ -121,17 +129,31 @@ function Contenido() {
       numeroSoporte: form.numeroSoporte.trim() || undefined,
       cufe: form.tipoSoporte === "FACTURA_ELECTRONICA" ? form.cufe.trim() || undefined : undefined,
       pagarAhora: form.pagarAhora ? { cuentaId: Number(form.cuentaId), fecha: form.fechaPago, referencia: form.referencia.trim() || undefined } : undefined,
+      reparto: repartoNuevo.lineas.length > 0 ? aLineas(repartoNuevo) : undefined,
     }), form.pagarAhora ? "Gasto registrado y pagado" : "Gasto registrado");
-    if (ok) setForm({ ...NUEVO, fechaEmision: hoyISO(), fechaPago: hoyISO(), tipoSoporte: form.tipoSoporte });
+    if (ok) {
+      setForm({ ...NUEVO, fechaEmision: hoyISO(), fechaPago: hoyISO(), tipoSoporte: form.tipoSoporte });
+      setRepartoNuevo(REPARTO_VACIO);
+    }
   };
 
-  const abrir = async (tipo: "pagar" | "anular" | "soportes" | "aprobar" | "rechazar", g: Gasto) => {
+  const abrir = async (tipo: "pagar" | "anular" | "soportes" | "aprobar" | "rechazar" | "reparto", g: Gasto) => {
     setAccion({ tipo, gasto: g });
     setAjuste({ subtotal: String(g.subtotal), iva: String(g.iva), retenciones: String(g.retenciones) });
     setPago({ cuentaId: "", fecha: hoyISO(), monto: String(g.saldo), referencia: "", motivo: "" });
     setSaldo(null);
     setAFavor([]);
     setPagosTercero([]);
+    if (tipo === "reparto") {
+      setRepartoGasto(REPARTO_VACIO);
+      try {
+        const r = await obtenerReparto(g.id);
+        // Se carga por valor: es lo que suma exactamente el total del gasto.
+        setRepartoGasto({ modo: "valor", lineas: r.lineas.map((l) => ({ centroId: String(l.centroId), cantidad: String(l.valor ?? "") })) });
+      } catch (e) {
+        toast.error(getErrorMessage(e, "No se pudo cargar el reparto"));
+      }
+    }
     if (tipo === "pagar") {
       try {
         const [s, ps] = await Promise.all([saldoTercero(g.terceroId), listarPagosTercero(g.terceroId)]);
@@ -142,6 +164,13 @@ function Contenido() {
         // el saldo a favor es informativo: si falla, se puede pagar igual
       }
     }
+  };
+
+  const guardarRepartoGasto = async () => {
+    if (accion?.tipo !== "reparto") return;
+    const err = errorReparto(repartoGasto, accion.gasto.total);
+    if (err) return void toast.error(err);
+    if (await ejecutar(() => guardarReparto(accion.gasto.id, aLineas(repartoGasto)), repartoGasto.lineas.length ? "Reparto guardado" : "Reparto quitado: el gasto queda sin asignar")) setAccion(null);
   };
 
   const pagar = async () => {
@@ -256,6 +285,7 @@ function Contenido() {
             {form.tipoSoporte === "FACTURA_ELECTRONICA" && (
               <div className="min-w-64 flex-1"><Label htmlFor="g-cufe">CUFE</Label><Input id="g-cufe" maxLength={100} value={form.cufe} onChange={(e) => setForm({ ...form, cufe: e.target.value })} /></div>
             )}
+            <RepartoEditor etiqueta="nuevo" centros={centros} value={repartoNuevo} onChange={setRepartoNuevo} total={totalNuevo} />
             {puedePagar && (
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.pagarAhora} onChange={(e) => setForm({ ...form, pagarAhora: e.target.checked })} />Pagar ahora</label>
             )}
@@ -312,6 +342,7 @@ function Contenido() {
                     {g.estado === "POR_APROBAR" && puedeAprobar && <Button size="sm" onClick={() => abrir("aprobar", g)}>Aprobar</Button>}
                     {g.estado === "POR_APROBAR" && puedeAprobar && <Button size="sm" variant="outline" onClick={() => abrir("rechazar", g)}>Rechazar</Button>}
                     {(puedePagar || puedeAnular) && !g.anulada && g.estado !== "POR_APROBAR" && <Button size="sm" variant={g.saldo > 0 && puedePagar ? "default" : "outline"} onClick={() => abrir("pagar", g)}>{g.saldo > 0 && puedePagar ? "Pagar" : "Pagos"}</Button>}
+                    {puedeRegistrar && !g.anulada && <Button size="sm" variant="outline" onClick={() => abrir("reparto", g)}>Centros</Button>}
                     <Button size="sm" variant="outline" onClick={() => abrir("soportes", g)}>Soportes</Button>
                     {puedeAnular && !g.anulada && g.estado !== "POR_APROBAR" && <Button size="sm" variant="outline" onClick={() => abrir("anular", g)}>Anular</Button>}
                   </TableCell>
@@ -331,6 +362,22 @@ function Contenido() {
           )}
         </CardContent>
       </Card>
+
+      {accion?.tipo === "reparto" && (
+        <Card data-testid="panel-reparto">
+          <CardHeader>
+            <CardTitle>Centros de costo de «{accion.gasto.concepto}»</CardTitle>
+            <CardDescription>Total {cop(accion.gasto.total)}. El reparto debe sumar el total del gasto; sin reparto queda «sin asignar».</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <RepartoEditor etiqueta="gasto" centros={centros} value={repartoGasto} onChange={setRepartoGasto} total={accion.gasto.total} />
+            <div className="flex gap-2">
+              <Button disabled={ocupado} onClick={guardarRepartoGasto}>Guardar reparto</Button>
+              <Button variant="outline" onClick={() => setAccion(null)}>Cancelar</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {accion?.tipo === "pagar" && (
         <Card data-testid="panel-pagar">

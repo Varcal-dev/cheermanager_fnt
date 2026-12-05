@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import type { LineaReparto, LineaRepartoDTO } from "@/app/lib/centros";
 
 // Gastos recurrentes (F1 1.5): una plantilla genera la obligación de cada periodo.
 
@@ -35,6 +36,7 @@ export interface Recurrente {
   activa: boolean;
   ultimoPeriodo: string | null;
   proximoPeriodo: string | null;
+  reparto: LineaRepartoDTO[];
 }
 
 export interface SolicitudRecurrente {
@@ -52,6 +54,8 @@ export interface SolicitudRecurrente {
   hasta?: string;
   requiereAprobacion: boolean;
   activa: boolean;
+  /** undefined = no tocar el reparto; [] = quitarlo. */
+  reparto?: LineaReparto[];
 }
 
 export const listarRecurrentes = () => api.get<Recurrente[]>("/api/gastos/recurrentes").then((r) => r.data);

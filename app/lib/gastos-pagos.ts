@@ -83,6 +83,7 @@ export interface SolicitudGasto {
   numeroSoporte?: string;
   cufe?: string;
   pagarAhora?: { cuentaId: number; fecha: string; referencia?: string };
+  reparto?: import("@/app/lib/centros").LineaReparto[];
 }
 
 export interface ResultadoGasto {

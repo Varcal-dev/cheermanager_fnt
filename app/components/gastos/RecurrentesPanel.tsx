@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CategoriaGasto, Tercero } from "@/app/lib/gastos";
+import { listarCentros, type Centro } from "@/app/lib/centros";
+import RepartoEditor, { REPARTO_VACIO, aLineas, errorReparto, type EstadoReparto } from "@/app/components/gastos/RepartoEditor";
 import {
   FRECUENCIAS, actualizarRecurrente, aSolicitud, crearRecurrente, etiquetaFrecuencia, generarRecurrentes, listarRecurrentes,
   type Recurrente, type TipoSoporteRecurrente,
@@ -45,6 +47,8 @@ interface Props {
 export default function RecurrentesPanel({ puedeGestionar, terceros, categorias, onGenerado }: Props) {
   const [lista, setLista] = useState<Recurrente[]>([]);
   const [form, setForm] = useState(vacio());
+  const [centros, setCentros] = useState<Centro[]>([]);
+  const [reparto, setReparto] = useState<EstadoReparto>(REPARTO_VACIO);
   const [editando, setEditando] = useState<Recurrente | null>(null);
   const [abierto, setAbierto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -59,6 +63,11 @@ export default function RecurrentesPanel({ puedeGestionar, terceros, categorias,
 
   useEffect(() => { cargar(); }, [cargar]);
 
+  useEffect(() => {
+    if (!puedeGestionar) return;
+    listarCentros().then(setCentros).catch(() => setCentros([]));
+  }, [puedeGestionar]);
+
   const total = num(form.subtotal) + num(form.iva) - num(form.retenciones);
 
   const guardar = async () => {
@@ -66,6 +75,8 @@ export default function RecurrentesPanel({ puedeGestionar, terceros, categorias,
     if (form.concepto.trim().length < 3) return void toast.error("Escribe el concepto del gasto");
     if (total <= 0) return void toast.error("El total debe ser mayor a cero");
     if (!form.desde) return void toast.error("Indica desde cuándo se genera");
+    const errReparto = errorReparto(reparto);
+    if (errReparto) return void toast.error(errReparto);
     const cuerpo = {
       terceroId: Number(form.terceroId),
       categoriaId: form.categoriaId === "ninguna" ? undefined : Number(form.categoriaId),
@@ -75,6 +86,7 @@ export default function RecurrentesPanel({ puedeGestionar, terceros, categorias,
       cadaMeses: Number(form.cadaMeses), diaMes: Number(form.diaMes), diasParaPagar: Number(form.diasParaPagar),
       desde: form.desde, hasta: form.hasta || undefined,
       requiereAprobacion: form.requiereAprobacion, activa: editando ? editando.activa : true,
+      reparto: aLineas(reparto),
     };
     setOcupado(true);
     try {
@@ -82,6 +94,7 @@ export default function RecurrentesPanel({ puedeGestionar, terceros, categorias,
       else await crearRecurrente(cuerpo);
       toast.success(editando ? "Gasto recurrente actualizado" : "Gasto recurrente creado");
       setForm(vacio());
+      setReparto(REPARTO_VACIO);
       setEditando(null);
       setAbierto(false);
       await cargar();
@@ -101,6 +114,7 @@ export default function RecurrentesPanel({ puedeGestionar, terceros, categorias,
       cadaMeses: String(r.cadaMeses), diaMes: String(r.diaMes), diasParaPagar: String(r.diasParaPagar),
       desde: r.desde, hasta: r.hasta ?? "", requiereAprobacion: r.requiereAprobacion,
     });
+    setReparto({ modo: "porcentaje", lineas: (r.reparto ?? []).map((l) => ({ centroId: String(l.centroId), cantidad: String(l.porcentaje) })) });
   };
 
   const alternar = async (r: Recurrente) => {
@@ -186,9 +200,10 @@ export default function RecurrentesPanel({ puedeGestionar, terceros, categorias,
             <div className="w-28"><Label htmlFor="r-dias">Días para pagar</Label><Input id="r-dias" type="number" min={0} max={365} value={form.diasParaPagar} onChange={(e) => setForm({ ...form, diasParaPagar: e.target.value })} /></div>
             <div><Label htmlFor="r-desde">Desde</Label><Input id="r-desde" type="date" value={form.desde} onChange={(e) => setForm({ ...form, desde: e.target.value })} /></div>
             <div><Label htmlFor="r-hasta">Hasta (opcional)</Label><Input id="r-hasta" type="date" value={form.hasta} onChange={(e) => setForm({ ...form, hasta: e.target.value })} /></div>
+            <RepartoEditor etiqueta="recurrente" soloPorcentaje centros={centros} value={reparto} onChange={setReparto} />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.requiereAprobacion} onChange={(e) => setForm({ ...form, requiereAprobacion: e.target.checked })} />Requiere aprobación</label>
             <Button disabled={ocupado} onClick={guardar}>{editando ? "Guardar cambios" : "Crear gasto recurrente"}</Button>
-            <Button variant="outline" onClick={() => { setEditando(null); setForm(vacio()); setAbierto(false); }}>Cancelar</Button>
+            <Button variant="outline" onClick={() => { setEditando(null); setForm(vacio()); setReparto(REPARTO_VACIO); setAbierto(false); }}>Cancelar</Button>
           </div>
         )}
         <Table>
