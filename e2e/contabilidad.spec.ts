@@ -75,4 +75,25 @@ test.describe("Contabilidad del mes", () => {
     await page.getByRole("button", { name: "Guardar código" }).click();
     expect(api.llamadas("PATCH", "/api/categorias-gasto/7/codigo-contable")[0].cuerpo).toMatchObject({ codigoContable: "513520" });
   });
+
+  test("descarga el paquete solo en un mes entregado y con el permiso", async ({ page }) => {
+    const api = await conSesion(page, { permisos: ["ver_tesoreria", "descargar_paquete_contable"] });
+    api.responder("GET", "/api/contabilidad/flujo-caja", flujo);
+    api.responder("GET", "/api/contabilidad/periodos/2026-11", entregado);
+    api.responder("GET", "/api/contabilidad/periodos/2026-11/paquete", "PK");
+    await page.goto("/contabilidad");
+    const descarga = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Descargar paquete (ZIP)" }).click();
+    expect((await descarga).suggestedFilename()).toBe("paquete-contable-2026-11-v1.zip");
+    expect(api.llamadas("GET", "/api/contabilidad/periodos/2026-11/paquete")).toHaveLength(1);
+  });
+
+  test("sin descargar_paquete_contable o con el mes abierto no hay botón de descarga", async ({ page }) => {
+    const api = await conSesion(page, { permisos: ["ver_tesoreria"] });
+    api.responder("GET", "/api/contabilidad/flujo-caja", flujo);
+    api.responder("GET", "/api/contabilidad/periodos/2026-11", entregado);
+    await page.goto("/contabilidad");
+    await expect(page.getByTestId("estado-mes")).toContainText("Entregado");
+    await expect(page.getByRole("button", { name: "Descargar paquete (ZIP)" })).toHaveCount(0);
+  });
 });
