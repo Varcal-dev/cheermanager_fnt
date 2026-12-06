@@ -131,6 +131,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/deportistas", permission: "ver_deportista", label: "Deportistas", icon: UserPlus, keywords: "atletas ficha tallas foto acudientes", movil: 3 },
       { href: "/entrenadores", permission: "ver_entrenador", label: "Entrenadores", icon: Users, keywords: "coaches staff" },
       { href: "/vinculos-personal", permission: "ver_vinculos_personal", label: "Vínculos del personal", icon: FileSignature, keywords: "contrato tarifa valor hora laboral prestacion de servicios entrenadores pago" },
+      { href: "/pago-horas", permission: "liquidar_horas_personal", label: "Pago de horas", icon: Coins, keywords: "liquidar horas dictadas entrenadores honorarios cuenta de cobro pagar" },
       {
         href: "/gestion-entrenadores", permission: "ver_entrenador",
         label: "Certificaciones y horas",
