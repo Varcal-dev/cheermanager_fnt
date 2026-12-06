@@ -28,3 +28,7 @@ export const crearCentro = (b: SolicitudCentro) => api.post<Centro>("/api/centro
 export const actualizarCentro = (id: number, b: SolicitudCentro) => api.put<Centro>(`/api/centros-costo/${id}`, b).then((r) => r.data);
 export const obtenerReparto = (gastoId: number) => api.get<Reparto>(`/api/gastos/${gastoId}/reparto`).then((r) => r.data);
 export const guardarReparto = (gastoId: number, lineas: LineaReparto[]) => api.put<Reparto>(`/api/gastos/${gastoId}/reparto`, lineas).then((r) => r.data);
+
+// Centro de costo de cada factura (F2 2.2): se guarda al emitirla (foto fija) y se puede corregir a mano.
+export const obtenerRepartoFactura = (facturaId: number) => api.get<Reparto>(`/api/facturas/${facturaId}/centros-costo`).then((r) => r.data);
+export const guardarRepartoFactura = (facturaId: number, lineas: LineaReparto[]) => api.put<Reparto>(`/api/facturas/${facturaId}/centros-costo`, lineas).then((r) => r.data);

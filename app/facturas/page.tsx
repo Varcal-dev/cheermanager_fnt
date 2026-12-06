@@ -36,6 +36,7 @@ import { toast } from "react-toastify";
 import React from "react";
 import RegistrarPagoModal from "@/app/components/Forms/RegistrarPagoModal";
 import NuevaFacturaModal from "@/app/components/Forms/NuevaFacturaModal";
+import CentrosFacturaDialog from "@/app/components/facturas/CentrosFacturaDialog";
 import AnularDialog from "@/app/components/Forms/AnularDialog";
 import { useUser } from "@/context/UserContext";
 import {
@@ -101,6 +102,8 @@ export default function FacturasPage() {
   const puedeAnular = permissions.includes("anular_factura");
   const [modalNueva, setModalNueva] = useState(false);
   const [facturaAAnular, setFacturaAAnular] = useState<FacturaConSaldo | null>(null);
+  const puedeEditarCentros = permissions.includes("gestionar_centros_costo");
+  const [facturaCentros, setFacturaCentros] = useState<FacturaConSaldo | null>(null);
 
   // Espera 400 ms después de la última tecla antes de consultar al servidor.
   useEffect(() => {
@@ -425,6 +428,11 @@ export default function FacturasPage() {
                                   >
                                     Ver desglose
                                   </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => setFacturaCentros(factura)}
+                                  >
+                                    Centro de costo
+                                  </DropdownMenuItem>
                                   {puedeAnular && factura.estadoCuenta !== "Anulada" && (
                                     <DropdownMenuItem
                                       className="text-destructive"
@@ -591,6 +599,12 @@ export default function FacturasPage() {
         open={modalNueva}
         onOpenChange={setModalNueva}
         onCreada={cargarDatos}
+      />
+
+      <CentrosFacturaDialog
+        factura={facturaCentros ? { id: facturaCentros.id, numeroFactura: facturaCentros.numeroFactura, total: facturaCentros.total, anulada: facturaCentros.anulada } : null}
+        puedeEditar={puedeEditarCentros}
+        onOpenChange={(abierto) => !abierto && setFacturaCentros(null)}
       />
 
       <AnularDialog
