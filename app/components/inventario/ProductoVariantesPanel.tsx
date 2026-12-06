@@ -27,9 +27,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, ArrowLeftRight, Trash2, Loader2 } from "lucide-react";
+import { Plus, ArrowLeftRight, Trash2, Loader2, Coins } from "lucide-react";
 import { toast } from "react-toastify";
-import { api } from "@/lib/api";
+import { api, getErrorMessage } from "@/lib/api";
+import { useUser } from "@/context/UserContext";
+import { listarTerceros, type Tercero } from "@/app/lib/gastos";
+import { ajustarCostoVariante } from "@/app/lib/margen-tienda";
 
 interface Variante {
   id: number;
@@ -41,6 +44,7 @@ interface Variante {
   precioVenta: number;
   stockActual: number | null;
   activo: boolean;
+  costoPromedio?: number | null;
 }
 
 interface Movimiento {
@@ -52,10 +56,14 @@ interface Movimiento {
   motivo: string;
   fecha: string;
   usuario: string;
+  costoUnitario?: number | null;
+  proveedor?: string | null;
+  referencia?: string | null;
 }
 
 const FORM_VARIANTE_VACIO = { talla: "", color: "", precioVenta: "", stockInicial: "" };
-const FORM_MOVIMIENTO_VACIO = { tipo: "entrada", cantidad: "", motivo: "" };
+const FORM_MOVIMIENTO_VACIO = { tipo: "entrada", cantidad: "", motivo: "", costoUnitario: "", proveedorId: "", referencia: "" };
+const moneda = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 2 });
 
 export default function ProductoVariantesPanel({
   productoId,
@@ -64,6 +72,12 @@ export default function ProductoVariantesPanel({
   productoId: number;
   requiereControlStock: boolean;
 }) {
+  const { permissions } = useUser();
+  const puedeAjustarCosto = permissions.includes("modificar_producto");
+  const [proveedores, setProveedores] = useState<Tercero[]>([]);
+  const [varianteCosto, setVarianteCosto] = useState<Variante | null>(null);
+  const [costoNuevo, setCostoNuevo] = useState("");
+  const [guardandoCosto, setGuardandoCosto] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [variantes, setVariantes] = useState<Variante[]>([]);
 
@@ -130,6 +144,10 @@ export default function ProductoVariantesPanel({
   };
 
   const abrirMovimientos = (variante: Variante) => {
+    // El proveedor es opcional: sin ver_terceros la entrada se registra igual, sin proveedor.
+    if (permissions.includes("ver_terceros") && proveedores.length === 0) {
+      listarTerceros({ activo: true, pagina: 0, tamano: 100 }).then((p) => setProveedores(p.contenido)).catch(() => setProveedores([]));
+    }
     setVarianteMovimientos(variante);
     setFormMovimiento(FORM_MOVIMIENTO_VACIO);
     setCargandoMovimientos(true);
@@ -152,6 +170,13 @@ export default function ProductoVariantesPanel({
         tipo: formMovimiento.tipo,
         cantidad: Number(formMovimiento.cantidad),
         motivo: formMovimiento.motivo,
+        ...(formMovimiento.tipo === "entrada"
+          ? {
+              costoUnitario: formMovimiento.costoUnitario ? Number(formMovimiento.costoUnitario) : null,
+              proveedorId: formMovimiento.proveedorId ? Number(formMovimiento.proveedorId) : null,
+              referencia: formMovimiento.referencia.trim() || null,
+            }
+          : {}),
       });
       toast.success("Movimiento registrado");
       setFormMovimiento(FORM_MOVIMIENTO_VACIO);
@@ -163,6 +188,26 @@ export default function ProductoVariantesPanel({
       );
     } finally {
       setRegistrandoMovimiento(false);
+    }
+  };
+
+  const abrirCosto = (v: Variante) => {
+    setVarianteCosto(v);
+    setCostoNuevo(v.costoPromedio != null ? String(v.costoPromedio) : "");
+  };
+
+  const guardarCosto = async () => {
+    if (!varianteCosto) return;
+    setGuardandoCosto(true);
+    try {
+      await ajustarCostoVariante(varianteCosto.id, costoNuevo.trim() === "" ? null : Number(costoNuevo));
+      toast.success("Costo actualizado");
+      setVarianteCosto(null);
+      cargar();
+    } catch (e) {
+      toast.error(getErrorMessage(e, "No se pudo actualizar el costo"));
+    } finally {
+      setGuardandoCosto(false);
     }
   };
 
@@ -195,6 +240,7 @@ export default function ProductoVariantesPanel({
               <TableHead>Color</TableHead>
               <TableHead>Precio</TableHead>
               <TableHead>Stock</TableHead>
+              <TableHead>Costo promedio</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead>Acciones</TableHead>
             </TableRow>
@@ -215,6 +261,9 @@ export default function ProductoVariantesPanel({
                     <span className="text-muted-foreground">No aplica</span>
                   )}
                 </TableCell>
+                <TableCell data-testid={`costo-${v.id}`}>
+                  {v.costoPromedio != null ? moneda.format(Number(v.costoPromedio)) : <Badge variant="outline">Sin costo</Badge>}
+                </TableCell>
                 <TableCell>
                   <Badge variant={v.activo ? "default" : "secondary"}>
                     {v.activo ? "Activa" : "Inactiva"}
@@ -225,6 +274,11 @@ export default function ProductoVariantesPanel({
                     {requiereControlStock && (
                       <Button variant="outline" size="sm" onClick={() => abrirMovimientos(v)}>
                         <ArrowLeftRight className="h-4 w-4 mr-1" /> Movimientos
+                      </Button>
+                    )}
+                    {requiereControlStock && puedeAjustarCosto && (
+                      <Button variant="outline" size="sm" onClick={() => abrirCosto(v)}>
+                        <Coins className="h-4 w-4 mr-1" /> Costo
                       </Button>
                     )}
                     {v.activo && (
@@ -302,6 +356,36 @@ export default function ProductoVariantesPanel({
         </DialogContent>
       </Dialog>
 
+      {/* Ajuste manual del costo */}
+      <Dialog open={!!varianteCosto} onOpenChange={(open) => !open && setVarianteCosto(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Costo — {varianteCosto?.skuVariante}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="costo-promedio">Costo promedio por unidad</Label>
+            <Input
+              id="costo-promedio"
+              type="number"
+              min="0"
+              value={costoNuevo}
+              onChange={(e) => setCostoNuevo(e.target.value)}
+              placeholder="Vacío = sin costo"
+            />
+            <p className="text-xs text-muted-foreground">
+              Úsalo para valorar el stock que ya tenías. Las ventas anteriores no cambian: quedan sin costo.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setVarianteCosto(null)} disabled={guardandoCosto}>Cancelar</Button>
+            <Button onClick={guardarCosto} disabled={guardandoCosto}>
+              {guardandoCosto ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Guardar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Movimientos de una variante */}
       <Dialog
         open={!!varianteMovimientos}
@@ -332,8 +416,9 @@ export default function ProductoVariantesPanel({
                 </Select>
               </div>
               <div className="grid gap-1.5 w-[100px]">
-                <Label>Cantidad</Label>
+                <Label htmlFor="cantidad-movimiento">Cantidad</Label>
                 <Input
+                  id="cantidad-movimiento"
                   type="number"
                   value={formMovimiento.cantidad}
                   onChange={(e) =>
@@ -360,6 +445,51 @@ export default function ProductoVariantesPanel({
               </Button>
             </div>
 
+            {formMovimiento.tipo === "entrada" && (
+              <div className="flex flex-wrap gap-2 items-end border-b pb-4" data-testid="datos-compra">
+                <div className="grid gap-1.5 w-[140px]">
+                  <Label htmlFor="costo-unitario">Costo unitario</Label>
+                  <Input
+                    id="costo-unitario"
+                    type="number"
+                    min="0"
+                    value={formMovimiento.costoUnitario}
+                    onChange={(e) => setFormMovimiento({ ...formMovimiento, costoUnitario: e.target.value })}
+                    placeholder="Opcional"
+                  />
+                </div>
+                {permissions.includes("ver_terceros") && (
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="proveedor-entrada">Proveedor</Label>
+                    <select
+                      id="proveedor-entrada"
+                      className="h-9 rounded-md border bg-background px-2 text-sm"
+                      value={formMovimiento.proveedorId}
+                      onChange={(e) => setFormMovimiento({ ...formMovimiento, proveedorId: e.target.value })}
+                    >
+                      <option value="">Sin proveedor</option>
+                      {proveedores.map((t) => (
+                        <option key={t.id} value={t.id}>{t.nombre}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div className="grid gap-1.5 flex-1 min-w-[140px]">
+                  <Label htmlFor="referencia-entrada">Factura de compra</Label>
+                  <Input
+                    id="referencia-entrada"
+                    maxLength={60}
+                    value={formMovimiento.referencia}
+                    onChange={(e) => setFormMovimiento({ ...formMovimiento, referencia: e.target.value })}
+                    placeholder="N.º (opcional)"
+                  />
+                </div>
+                <p className="w-full text-xs text-muted-foreground">
+                  El costo mueve el promedio de la variante. Registrar la compra aquí no crea un gasto: si se pagó, regístralo en Gastos.
+                </p>
+              </div>
+            )}
+
             {cargandoMovimientos ? (
               <div className="flex items-center justify-center py-6 text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin mr-2" /> Cargando…
@@ -375,6 +505,7 @@ export default function ProductoVariantesPanel({
                     <TableHead>Fecha</TableHead>
                     <TableHead>Tipo</TableHead>
                     <TableHead>Cantidad</TableHead>
+                    <TableHead>Costo</TableHead>
                     <TableHead>Motivo</TableHead>
                     <TableHead>Usuario</TableHead>
                   </TableRow>
@@ -397,7 +528,15 @@ export default function ProductoVariantesPanel({
                         </Badge>
                       </TableCell>
                       <TableCell>{m.cantidad}</TableCell>
-                      <TableCell>{m.motivo}</TableCell>
+                      <TableCell>{m.costoUnitario != null ? moneda.format(Number(m.costoUnitario)) : "—"}</TableCell>
+                      <TableCell>
+                        {m.motivo}
+                        {(m.proveedor || m.referencia) && (
+                          <span className="block text-xs text-muted-foreground">
+                            {[m.proveedor, m.referencia && `Fact. ${m.referencia}`].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell>{m.usuario}</TableCell>
                     </TableRow>
                   ))}
