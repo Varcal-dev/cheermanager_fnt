@@ -205,7 +205,13 @@ function Horas({ puedeEditar, entrenadores }: { puedeEditar: boolean; entrenador
                   <tr key={r.id} className="border-t">
                     <td className="p-2">{r.fecha}</td><td className="p-2">{r.entrenador}</td><td className="p-2">{r.horas}</td>
                     <td className="p-2">{r.origen === "HORARIO" ? "Horario" : "Manual"}</td><td className="p-2">{r.descripcion ?? "—"}</td>
-                    <td className="p-2 text-right">{puedeEditar && <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => window.confirm("¿Quitar este registro?") && correr(() => eliminarHoras(r.id), "Registro eliminado")}>Quitar</Button>}</td>
+                    <td className="p-2 text-right">
+                      {r.obligacionId ? (
+                        <span className="text-xs text-muted-foreground" data-testid={`liquidada-${r.id}`}>Liquidada · gasto #{r.obligacionId}</span>
+                      ) : (
+                        puedeEditar && <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => window.confirm("¿Quitar este registro?") && correr(() => eliminarHoras(r.id), "Registro eliminado")}>Quitar</Button>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 {datos.registros.length === 0 && <tr><td className="p-6 text-center text-muted-foreground" colSpan={6}>Sin horas en este periodo.</td></tr>}

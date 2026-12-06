@@ -27,6 +27,9 @@ export interface RegistroHoras {
   grupoId: number | null;
   fecha: string;
   horas: number;
+  /** Gasto que pagó esta hora (F3 3.2); null = sin pagar. */
+  obligacionId?: number | null;
+  valorHora?: number | null;
   descripcion: string | null;
   origen: "MANUAL" | "HORARIO";
 }
