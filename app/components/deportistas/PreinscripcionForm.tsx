@@ -65,8 +65,11 @@ export default function PreinscripcionForm({ niveles, generos, onGuardado, texto
   // Validación de documento único en vivo (el back expone /api/deportistas/validar-documento).
   const [documentoDisponible, setDocumentoDisponible] = useState<boolean | null>(null);
   const [validandoDocumento, setValidandoDocumento] = useState(false);
+  // Mensaje del back cuando el documento ya tiene una ficha sin inscripción (p. ej. de una compra en la tienda).
+  const [avisoDocumento, setAvisoDocumento] = useState<string | null>(null);
 
   const validarDocumento = async (numeroDocumento: string) => {
+    setAvisoDocumento(null);
     if (!numeroDocumento.trim()) {
       setDocumentoDisponible(null);
       return;
@@ -77,6 +80,9 @@ export default function PreinscripcionForm({ niveles, generos, onGuardado, texto
         params: { documento: numeroDocumento },
       });
       setDocumentoDisponible(res.data.disponible);
+      if (res.data.disponible && typeof res.data.mensaje === "string" && res.data.mensaje.includes("ficha sin")) {
+        setAvisoDocumento(res.data.mensaje);
+      }
     } catch (error) {
       console.error("Error al validar documento", error);
       setDocumentoDisponible(null);
@@ -87,7 +93,10 @@ export default function PreinscripcionForm({ niveles, generos, onGuardado, texto
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    if (name === "numeroDocumento") setDocumentoDisponible(null);
+    if (name === "numeroDocumento") {
+      setDocumentoDisponible(null);
+      setAvisoDocumento(null);
+    }
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -198,8 +207,13 @@ export default function PreinscripcionForm({ niveles, generos, onGuardado, texto
           {!validandoDocumento && documentoDisponible === false && (
             <p className="text-xs text-destructive mt-1">Este documento ya está registrado.</p>
           )}
-          {!validandoDocumento && documentoDisponible === true && (
+          {!validandoDocumento && documentoDisponible === true && !avisoDocumento && (
             <p className="text-xs text-success mt-1">Documento disponible.</p>
+          )}
+          {!validandoDocumento && avisoDocumento && (
+            <p className="text-xs text-warning mt-1" role="status">
+              {avisoDocumento}
+            </p>
           )}
         </div>
         <div>

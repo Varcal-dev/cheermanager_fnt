@@ -33,6 +33,10 @@ import {
   Percent,
   Tags,
   FileSignature,
+  Landmark,
+  Receipt,
+  Calculator,
+  Layers,
 } from "lucide-react";
 
 // -----------------------------------------------------------------------------
@@ -227,6 +231,15 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/pagos", permission: "ver_pago", label: "Pagos", icon: CreditCard, grupo: "Cobros", keywords: "abonos recordatorios de mora", movil: 2 },
       // Cierre de caja diario y conciliación con el extracto del banco (la página valida ver_caja / conciliar_pagos).
       { href: "/caja", permission: "ver_caja", label: "Caja", icon: Wallet, grupo: "Cobros", keywords: "cierre de caja efectivo", movil: 7 },
+      // Cuentas de dinero y libro de movimientos (F1 1.1).
+      { href: "/tesoreria", permission: "ver_tesoreria", label: "Tesorería", icon: Landmark, grupo: "Cobros", keywords: "cuentas saldo banco caja movimientos dinero" },
+      // Gastos y cuentas por pagar (F1 1.4).
+      { href: "/gastos", permission: "ver_gastos", label: "Gastos", icon: Receipt, grupo: "Cobros", keywords: "cuentas por pagar obligaciones proveedores anticipos abonos pagos terceros" },
+      // Terceros y categorías de gasto con soportes en PDF o imagen (F1 1.3).
+      { href: "/terceros", permission: "ver_terceros", label: "Terceros", icon: Users, grupo: "Cobros", keywords: "proveedores contratistas empleados nit soportes" },
+      { href: "/categorias-gasto", permission: "gestionar_categorias", label: "Categorías de gasto", icon: Tags, grupo: "Cobros", keywords: "egresos clasificar codigo contable" },
+      { href: "/centros-costo", permission: "gestionar_centros_costo", label: "Centros de costo", icon: Layers, grupo: "Cobros", keywords: "centro de costo reparto gastos grupo evento administracion" },
+      { href: "/contabilidad", permission: "ver_tesoreria", label: "Contabilidad", icon: Calculator, grupo: "Cobros", keywords: "contador cierre mes flujo de caja entregar periodo" },
       { href: "/conciliacion", permission: "conciliar_pagos", label: "Conciliación", icon: ListChecks, funcion: "CONCILIACION_BANCARIA", grupo: "Cobros", keywords: "extracto banco" },
       { href: "/reportes", permission: "generar_reporte_financiero", label: "Reportes", icon: BarChart3, grupo: "Cobros", keywords: "informe exportar csv excel ingresos cartera mora facturado cobrado" },
       { href: "/ventas", permission: "ver_venta", label: "Ventas", icon: ShoppingCart, funcion: "TIENDA", grupo: "Tienda y uniformes" },

@@ -34,6 +34,10 @@ export const agregarAcompanante = (id: number, b: { nombre: string; documento?: 
 export const cambiarParticipante = (id: number, b: { estado?: EstadoParticipante; autorizacion?: boolean; notas?: string }) =>
   api.put<VistaViaje>(`/api/viajes/participantes/${id}`, b).then((r) => r.data);
 export const quitarParticipante = (id: number) => api.delete<VistaViaje>(`/api/viajes/participantes/${id}`).then((r) => r.data);
-export const abonar = (id: number, monto: number, nota?: string) => api.post<VistaViaje>(`/api/viajes/participantes/${id}/abonos`, { monto, nota }).then((r) => r.data);
+export const abonar = (id: number, monto: number, metodoPagoId: number, nota?: string) =>
+  api.post<VistaViaje>(`/api/viajes/participantes/${id}/abonos`, { monto, nota, metodoPagoId }).then((r) => r.data);
+export interface AbonoViaje { id: number; monto: number; fecha: string; nota: string | null; metodoPagoId: number | null; anulado: boolean; motivoAnulacion: string | null }
+export const abonosDe = (participanteId: number) => api.get<AbonoViaje[]>(`/api/viajes/participantes/${participanteId}/abonos`).then((r) => r.data);
+export const anularAbono = (abonoId: number, motivo: string) => api.post<VistaViaje>(`/api/viajes/abonos/${abonoId}/anular`, { motivo }).then((r) => r.data);
 export const cerrarViaje = (id: number) => api.post<VistaViaje>(`/api/viajes/${id}/cerrar`).then((r) => r.data);
 export const reabrirViaje = (id: number) => api.post<VistaViaje>(`/api/viajes/${id}/reabrir`).then((r) => r.data);

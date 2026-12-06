@@ -55,11 +55,14 @@ export const obtenerResumenEventos = () =>
 
 // ---------- Financiero ----------
 
+/** Morosidad de un plan a hoy, sobre sus facturas vigentes. En mora = vencida y con saldo. */
 export interface MorosidadPorPlan {
   nombrePlan: string;
   totalFacturas: number;
-  facturasConSaldoPendiente: number;
-  porcentajeMorosidad: number | null;
+  facturasVencidas: number; // vencimiento ya pasado, pagadas o no
+  facturasEnMora: number;
+  porcentajeSobreTotal: number | null; // en mora / todas
+  porcentajeSobreVencidas: number | null; // en mora / ya vencidas; null si ninguna ha vencido
 }
 
 export interface TendenciaMensual {
