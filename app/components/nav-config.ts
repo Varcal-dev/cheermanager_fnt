@@ -37,6 +37,7 @@ import {
   Receipt,
   Calculator,
   Layers,
+  TrendingUp,
 } from "lucide-react";
 
 // -----------------------------------------------------------------------------
@@ -239,6 +240,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/terceros", permission: "ver_terceros", label: "Terceros", icon: Users, grupo: "Cobros", keywords: "proveedores contratistas empleados nit soportes" },
       { href: "/categorias-gasto", permission: "gestionar_categorias", label: "Categorías de gasto", icon: Tags, grupo: "Cobros", keywords: "egresos clasificar codigo contable" },
       { href: "/centros-costo", permission: "gestionar_centros_costo", label: "Centros de costo", icon: Layers, grupo: "Cobros", keywords: "centro de costo reparto gastos grupo evento administracion" },
+      { href: "/costos-margen", permission: "ver_costos_margen", label: "Costos y margen", icon: TrendingUp, grupo: "Cobros", keywords: "costo margen rentabilidad grupo deportista temporada centro de costo" },
       { href: "/contabilidad", permission: "ver_tesoreria", label: "Contabilidad", icon: Calculator, grupo: "Cobros", keywords: "contador cierre mes flujo de caja entregar periodo" },
       { href: "/conciliacion", permission: "conciliar_pagos", label: "Conciliación", icon: ListChecks, funcion: "CONCILIACION_BANCARIA", grupo: "Cobros", keywords: "extracto banco" },
       { href: "/reportes", permission: "generar_reporte_financiero", label: "Reportes", icon: BarChart3, grupo: "Cobros", keywords: "informe exportar csv excel ingresos cartera mora facturado cobrado" },
