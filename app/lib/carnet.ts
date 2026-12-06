@@ -20,7 +20,11 @@ export const verificarCarnet = (codigo: string) =>
 export const obtenerFotoDeportista = (deportistaId: number) =>
   api.get<Blob>(`/api/deportistas/${deportistaId}/foto`, { responseType: "blob" }).then((r) => r.data);
 
-/** Sube o reemplaza la foto (JPEG, PNG, GIF o WebP, máx. 5 MB). Exige `modificar_deportista`. */
+/** Tipos de imagen que acepta la foto de perfil. GIF y WebP ya no: el servidor recodifica la foto (para quitarle el EXIF) y solo sabe hacerlo con JPEG y PNG. */
+export const TIPOS_FOTO_PERMITIDOS = ["image/jpeg", "image/png"] as const;
+export const esTipoDeFotoPermitido = (tipo: string) => (TIPOS_FOTO_PERMITIDOS as readonly string[]).includes(tipo);
+
+/** Sube o reemplaza la foto (JPEG o PNG, máx. 5 MB). El servidor la recodifica y le quita los metadatos (EXIF). Exige `modificar_deportista`. */
 export const subirFotoDeportista = (deportistaId: number, archivo: File) => {
   const datos = new FormData();
   datos.append("archivo", archivo);

@@ -11,7 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listarGrupos, listarMiembros, type Grupo, type Miembro } from "@/app/lib/evaluaciones";
 import { useUser } from "@/context/UserContext";
-import { obtenerCarnet, subirFotoDeportista, verificarCarnet, type Carnet } from "@/app/lib/carnet";
+import {
+  TIPOS_FOTO_PERMITIDOS, esTipoDeFotoPermitido, obtenerCarnet, subirFotoDeportista, verificarCarnet, type Carnet,
+} from "@/app/lib/carnet";
 import { TarjetaCarnet, FotoCarnet } from "@/app/components/carnet/TarjetaCarnet";
 
 // El back responde con `message` (errores generales) o `mensaje` (resultado de la subida de foto).
@@ -42,7 +44,7 @@ function Generar() {
     const archivo = e.target.files?.[0];
     e.target.value = ""; // permite volver a elegir el mismo archivo
     if (!archivo || !carnet) return;
-    if (!archivo.type.startsWith("image/")) return toast.error("El archivo debe ser una imagen (JPEG, PNG, GIF o WebP)");
+    if (!esTipoDeFotoPermitido(archivo.type)) return toast.error("La foto debe ser una imagen JPEG o PNG");
     if (archivo.size > 5 * 1024 * 1024) return toast.error("La foto no puede pesar más de 5 MB");
     setSubiendo(true);
     try {
@@ -83,7 +85,7 @@ function Generar() {
                 <input
                   ref={entrada}
                   type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  accept={TIPOS_FOTO_PERMITIDOS.join(",")}
                   className="hidden"
                   onChange={alElegirFoto}
                 />
