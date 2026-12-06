@@ -27,14 +27,14 @@ export function aLineas(e: EstadoReparto): LineaReparto[] {
 }
 
 /** Mensaje si el reparto no cierra; null si está listo para enviar. */
-export function errorReparto(e: EstadoReparto, total?: number): string | null {
+export function errorReparto(e: EstadoReparto, total?: number, cosa: "gasto" | "factura" = "gasto"): string | null {
   if (e.lineas.length === 0) return null;
   if (e.lineas.some((l) => !l.centroId)) return "Elige el centro en cada línea del reparto";
   if (new Set(e.lineas.map((l) => l.centroId)).size !== e.lineas.length) return "Un centro no puede repetirse en el reparto";
   const s = Math.round(sumaReparto(e) * 10000) / 10000;
   if (e.modo === "porcentaje") return s === 100 ? null : `El reparto suma ${s} % y debe sumar 100 %`;
   if (total === undefined) return null;
-  return Math.round(s * 100) === Math.round(total * 100) ? null : `El reparto suma ${cop(s)} y el gasto vale ${cop(total)}`;
+  return Math.round(s * 100) === Math.round(total * 100) ? null : `El reparto suma ${cop(s)} y ${cosa === "factura" ? "la factura" : "el gasto"} vale ${cop(total)}`;
 }
 
 interface Props {
@@ -48,7 +48,8 @@ interface Props {
 
 export default function RepartoEditor({ centros, value, onChange, total, soloPorcentaje, etiqueta = "reparto" }: Props) {
   const activos = centros.filter((c) => c.activo);
-  const error = errorReparto(value, total);
+  const cosa = etiqueta === "factura" ? "factura" : "gasto";
+  const error = errorReparto(value, total, cosa);
   const suma = sumaReparto(value);
   const poner = (i: number, cambios: Partial<{ centroId: string; cantidad: string }>) =>
     onChange({ ...value, lineas: value.lineas.map((l, j) => (j === i ? { ...l, ...cambios } : l)) });
@@ -72,7 +73,7 @@ export default function RepartoEditor({ centros, value, onChange, total, soloPor
           Agregar centro
         </Button>
       </div>
-      {value.lineas.length === 0 && <p className="text-xs text-muted-foreground">Sin reparto: el gasto queda «sin asignar».</p>}
+      {value.lineas.length === 0 && <p className="text-xs text-muted-foreground">Sin reparto: {cosa === "factura" ? "la factura" : "el gasto"} queda «sin asignar».</p>}
       {value.lineas.map((l, i) => (
         <div key={i} className="flex flex-wrap items-end gap-2">
           <div className="w-52">

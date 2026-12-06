@@ -50,6 +50,8 @@ export default function AsignarDeportistasModal({
   const [search, setSearch] = useState("");
   const [addingId, setAddingId] = useState<number | null>(null);
   const [mostrarNoElegibles, setMostrarNoElegibles] = useState(false);
+  // Desde cuándo está en el grupo (vacío = hoy). Define el centro de costo de sus facturas de esa época.
+  const [desde, setDesde] = useState("");
 
   const fetchCandidatos = () => {
     setLoading(true);
@@ -67,6 +69,7 @@ export default function AsignarDeportistasModal({
     if (open) {
       setSearch("");
       setMostrarNoElegibles(false);
+      setDesde("");
       fetchCandidatos();
     }
   }, [open, grupoId]);
@@ -77,6 +80,7 @@ export default function AsignarDeportistasModal({
       const response = await api.post(`/api/grupos/${grupoId}/agregar-deportistas`, {
         deportistaId: candidato.deportistaId,
         observaciones: "",
+        ...(desde ? { fechaInicio: desde } : {}),
       });
       // El backend devuelve un string plano, no un objeto { mensaje }.
       toast.success(response.data || "Deportista añadido correctamente");
@@ -146,6 +150,18 @@ export default function AsignarDeportistasModal({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="h-9"
+                />
+              </div>
+              <div className="ml-3 flex items-center gap-2 text-sm">
+                <label htmlFor="desde-grupo" className="text-muted-foreground whitespace-nowrap">Desde</label>
+                <Input
+                  id="desde-grupo"
+                  type="date"
+                  value={desde}
+                  max={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => setDesde(e.target.value)}
+                  className="h-9 w-40"
+                  title="Desde cuándo está en el grupo (vacío = hoy)"
                 />
               </div>
               {data.cupoMaximo != null && (
