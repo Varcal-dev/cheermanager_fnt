@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +30,7 @@ import {
   obtenerMetodosPago,
   obtenerTiposPago,
   registrarPago,
+  nuevaClaveIdempotencia,
 } from "@/app/lib/facturas-pagos";
 
 // El tipo de pago sale del motivo por el que se generó la factura (concepto). Los nombres de
@@ -76,6 +77,9 @@ export default function RegistrarPagoModal({
 }) {
   const [cargandoCatalogos, setCargandoCatalogos] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  // F-1: identifica esta solicitud de pago. Se reutiliza si el usuario reintenta tras un error (así un pago que sí
+  // llegó a guardarse no se duplica) y se renueva al abrir el modal y tras un registro exitoso.
+  const claveSolicitud = useRef<string | null>(null);
 
   const [tiposPago, setTiposPago] = useState<TipoPago[]>([]);
   const [metodosPago, setMetodosPago] = useState<MetodoPago[]>([]);
@@ -108,6 +112,7 @@ export default function RegistrarPagoModal({
   useEffect(() => {
     if (!open) return;
 
+    claveSolicitud.current = null;
     setCargandoCatalogos(true);
     setTipoPagoId("");
     setMetodoPagoId("");
@@ -184,6 +189,7 @@ export default function RegistrarPagoModal({
     }
 
     setGuardando(true);
+    const clave = (claveSolicitud.current ??= nuevaClaveIdempotencia());
     try {
       await registrarPago({
         facturaId: Number(facturaId),
@@ -192,7 +198,9 @@ export default function RegistrarPagoModal({
         fecha,
         estado,
         monto: montoNum,
+        claveIdempotencia: clave,
       });
+      claveSolicitud.current = null;
       toast.success("Pago registrado correctamente");
       onPagoRegistrado();
       onOpenChange(false);

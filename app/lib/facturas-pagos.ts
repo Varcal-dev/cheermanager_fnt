@@ -343,6 +343,20 @@ export async function obtenerPagosPorFactura(
   return data;
 }
 
+/**
+ * Clave única de una solicitud de registro de pago (F-1). Si la misma solicitud se repite —reintento tras un error de red,
+ * doble envío— el servidor devuelve el pago ya creado en vez de registrar otro. Solo letras, números y guiones.
+ */
+export function nuevaClaveIdempotencia(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  // Respaldo para contextos no seguros (HTTP en red local, donde randomUUID no existe): 128 bits en hexadecimal.
+  const bytes = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === "function") c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function registrarPago(payload: {
   facturaId: number;
   tipoPagoId: number;
@@ -350,6 +364,8 @@ export async function registrarPago(payload: {
   fecha: string;
   estado: EstadoPago;
   monto: number;
+  /** Opcional: ver nuevaClaveIdempotencia. Sin ella el servidor registra el pago como siempre. */
+  claveIdempotencia?: string;
 }): Promise<Pago> {
   const { data } = await api.post("/api/pagos", payload);
   return data;

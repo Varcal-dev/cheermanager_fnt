@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
 import {
+  nuevaClaveIdempotencia,
+  registrarPago,
   calcularFacturasConSaldo,
   calcularUnaFacturaConSaldo,
   formatCOP,
@@ -127,5 +130,48 @@ describe("formatCOP / mensajeError", () => {
     expect(mensajeError({ response: { data: { message: "Caja cerrada" } } }, "Falló")).toBe("Caja cerrada");
     expect(mensajeError({}, "Falló")).toBe("Falló");
     expect(mensajeError(null, "Falló")).toBe("Falló");
+  });
+});
+
+
+describe("nuevaClaveIdempotencia (F-1)", () => {
+  const FORMATO_SERVIDOR = /^[A-Za-z0-9_-]{8,64}$/;
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("genera claves distintas y con el formato que acepta el servidor", () => {
+    const claves = new Set(Array.from({ length: 50 }, () => nuevaClaveIdempotencia()));
+    expect(claves.size).toBe(50);
+    for (const c of claves) expect(c).toMatch(FORMATO_SERVIDOR);
+  });
+
+  it("sin crypto.randomUUID (contexto no seguro) usa el respaldo y mantiene el formato", () => {
+    vi.stubGlobal("crypto", { getRandomValues: (b: Uint8Array) => b.fill(171) });
+    const c = nuevaClaveIdempotencia();
+    expect(c).toBe("ab".repeat(16));
+    expect(c).toMatch(FORMATO_SERVIDOR);
+  });
+
+  it("sin ningún crypto sigue generando una clave válida", () => {
+    vi.stubGlobal("crypto", undefined);
+    expect(nuevaClaveIdempotencia()).toMatch(FORMATO_SERVIDOR);
+  });
+});
+
+describe("registrarPago (F-1)", () => {
+  const base = { facturaId: 1, tipoPagoId: 1, metodoPagoId: 1, fecha: "2026-11-30", estado: "Pagado" as const, monto: 40_000 };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("envía la clave de la solicitud al servidor", async () => {
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { id: 9 } });
+    await registrarPago({ ...base, claveIdempotencia: "clave-abc-12345" });
+    expect(post).toHaveBeenCalledWith("/api/pagos", expect.objectContaining({ claveIdempotencia: "clave-abc-12345", monto: 40_000 }));
+  });
+
+  it("sin clave el cuerpo no cambia (compatibilidad)", async () => {
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { id: 9 } });
+    await registrarPago(base);
+    expect(post).toHaveBeenCalledWith("/api/pagos", base);
   });
 });
