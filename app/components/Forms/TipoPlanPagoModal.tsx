@@ -22,9 +22,9 @@ import { api } from "@/lib/api";
 const tipoSchema = z.object({
   nombre: z.string().min(1, "Requerido"),
   categoria: z.enum(["inscripcion", "mensualidad"], {
-    errorMap: () => ({ message: "Selecciona una categoría" }),
+    error: "Selecciona una categoría",
   }),
-  duracionMeses: z.coerce.number().int().positive("Debe ser mayor a 0"),
+  duracionMeses: z.coerce.number<number>().int().positive("Debe ser mayor a 0"),
   descripcion: z.string().optional(),
 });
 type TipoForm = z.infer<typeof tipoSchema>;
