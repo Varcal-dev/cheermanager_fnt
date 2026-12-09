@@ -23,11 +23,11 @@ import { api } from "@/lib/api";
 const planSchema = z.object({
   nombre: z.string().min(1, "Requerido"),
   tipoPlanId: z.coerce
-    .number()
+    .number<number>()
     .int()
     .positive({ message: "Selecciona un tipo de plan válido" }),
   descripcion: z.string().optional(),
-  valorMensual: z.coerce.number().positive("Debe ser mayor a 0"),
+  valorMensual: z.coerce.number<number>().positive("Debe ser mayor a 0"),
   fechaVigenciaInicio: z.string().min(1, "Requerido"),
   fechaVigenciaFin: z.string().optional().or(z.literal("")),
   activo: z.boolean(),
