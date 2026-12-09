@@ -1,5 +1,6 @@
 import type React from "react";
 import type { Viewport } from "next";
+import { headers } from "next/headers";
 import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "react-toastify/dist/ReactToastify.css";
@@ -25,11 +26,13 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
 });
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Leer las cabeceras obliga a renderizar en cada peticion: asi Next puede poner el nonce de la CSP (middleware.ts) en sus scripts.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="es"
@@ -37,7 +40,7 @@ export default function RootLayout({
       className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
     >
       <body className="font-sans">
-        <AppShell>{children}</AppShell>
+        <AppShell nonce={nonce}>{children}</AppShell>
       </body>
     </html>
   );
