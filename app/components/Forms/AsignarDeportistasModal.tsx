@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
 
@@ -22,6 +22,8 @@ interface Candidato {
   edad: number | null;
   elegible: boolean;
   motivo: string | null;
+  // true cuando el único impedimento es el cupo o el rango de año: es un aviso y decide el entrenador/director.
+  permiteExcepcion?: boolean;
 }
 
 interface CandidatosResponse {
@@ -52,6 +54,9 @@ export default function AsignarDeportistasModal({
   const [mostrarNoElegibles, setMostrarNoElegibles] = useState(false);
   // Desde cuándo está en el grupo (vacío = hoy). Define el centro de costo de sus facturas de esa época.
   const [desde, setDesde] = useState("");
+  // Deportista que se va a agregar pese al aviso de cupo/rango, y la nota que deja quien decide.
+  const [confirmando, setConfirmando] = useState<Candidato | null>(null);
+  const [nota, setNota] = useState("");
 
   const fetchCandidatos = () => {
     setLoading(true);
@@ -70,20 +75,27 @@ export default function AsignarDeportistasModal({
       setSearch("");
       setMostrarNoElegibles(false);
       setDesde("");
+      setConfirmando(null);
+      setNota("");
       fetchCandidatos();
     }
   }, [open, grupoId]);
 
-  const handleAdd = async (candidato: Candidato) => {
+  const handleAdd = async (candidato: Candidato, observaciones = "") => {
     setAddingId(candidato.deportistaId);
     try {
       const response = await api.post(`/api/grupos/${grupoId}/agregar-deportistas`, {
         deportistaId: candidato.deportistaId,
-        observaciones: "",
+        observaciones,
         ...(desde ? { fechaInicio: desde } : {}),
       });
       // El backend devuelve un string plano, no un objeto { mensaje }.
-      toast.success(response.data || "Deportista añadido correctamente");
+      // Si quedó sobre el cupo o fuera del rango, el backend lo agrega y responde con un "Aviso: ...".
+      const respuesta = String(response.data || "Deportista añadido correctamente");
+      if (respuesta.includes("Aviso:")) toast.warn(respuesta);
+      else toast.success(respuesta);
+      setConfirmando(null);
+      setNota("");
 
       // Se quita de la lista local (en vez de cerrar el modal) para poder
       // seguir añadiendo al siguiente deportista sin reabrir nada.
@@ -93,6 +105,9 @@ export default function AsignarDeportistasModal({
               ...prev,
               cupoActual: prev.cupoActual + 1,
               elegibles: prev.elegibles.filter(
+                (d) => d.deportistaId !== candidato.deportistaId,
+              ),
+              noElegibles: prev.noElegibles.filter(
                 (d) => d.deportistaId !== candidato.deportistaId,
               ),
             }
@@ -212,6 +227,40 @@ export default function AsignarDeportistasModal({
               )}
             </div>
 
+            {confirmando && (
+              <div
+                role="alert"
+                className="rounded border border-amber-300 bg-amber-50 p-3 space-y-2 text-sm"
+              >
+                <p className="flex items-start gap-2 font-medium text-amber-900">
+                  <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                  <span>
+                    {confirmando.nombreCompleto}: {confirmando.motivo}. ¿Añadirlo de todos modos?
+                  </span>
+                </p>
+                <Input
+                  value={nota}
+                  onChange={(e) => setNota(e.target.value)}
+                  maxLength={200}
+                  placeholder="Nota opcional (ej. temporal hasta el torneo, o permanente)"
+                  className="h-9 bg-white"
+                  aria-label="Nota de la excepción"
+                />
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmando(null)}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={addingId === confirmando.deportistaId}
+                    onClick={() => handleAdd(confirmando, nota.trim())}
+                  >
+                    {addingId === confirmando.deportistaId ? "Añadiendo..." : "Sí, añadir"}
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {noElegiblesFiltrados.length > 0 && (
               <div className="pt-2 border-t">
                 <button
@@ -234,9 +283,24 @@ export default function AsignarDeportistasModal({
                           <XCircle className="h-4 w-4 text-red-500 shrink-0" />
                           <div>
                             <p className="font-medium">{d.nombreCompleto}</p>
-                            <p className="text-sm text-red-600">{d.motivo}</p>
+                            <p className={d.permiteExcepcion ? "text-sm text-amber-700" : "text-sm text-red-600"}>
+                              {d.motivo}
+                            </p>
                           </div>
                         </div>
+                        {d.permiteExcepcion && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={addingId === d.deportistaId}
+                            onClick={() => {
+                              setConfirmando(d);
+                              setNota("");
+                            }}
+                          >
+                            Añadir de todos modos
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </div>
