@@ -22,7 +22,7 @@ import { UserProvider } from "@/context/UserContext";
 //   < 768 px  (teléfono)  barra superior compacta + barra inferior fija + hoja "Más"
 //   768–1023  (tablet)    barra superior + riel lateral de íconos que se expande encima
 //   ≥ 1024    (escritorio) barra superior + menú lateral completo
-export default function AppShell({ children }: { children: React.ReactNode }) {
+export default function AppShell({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
   const pathname = usePathname();
   const isAuthRoute =
     pathname.startsWith("/login") ||
@@ -35,7 +35,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange nonce={nonce}>
         <UserProvider>
           <NavProvider>
             {/* h-dvh: en el teléfono 100vh incluye la barra del navegador y empuja lo de abajo fuera de pantalla. */}
