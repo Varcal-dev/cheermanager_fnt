@@ -63,6 +63,8 @@ import { api } from "@/lib/api";
 interface Grupo {
   id: number;
   nombre: string;
+  cupoMaximo?: number | null; // cupo propio del grupo
+  cupoEfectivo?: number | null; // el del grupo, o el de la categoría
   tipoGrupo: {
     id: number;
     nombre: string;
@@ -141,6 +143,7 @@ export default function GruposPage() {
     tipoGrupoId: 0,
     categoriaNivelId: 0,
     estadoCategoriaNivel: 1, // valor por defecto si aplica
+    cupoMaximo: "" as string, // obligatorio al crear
   });
 
   const [expandedGroups, setExpandedGroups] = useState<number[]>([]);
@@ -229,6 +232,8 @@ export default function GruposPage() {
         nombre: editGrupo.nombre,
         tipoGrupoId: editGrupo.tipoGrupo?.id, // ID del tipo de grupo
         categoriaNivelId: editGrupo.categoriaNivel?.id, // ID de la categoría de nivel
+        // vacío = se conserva el actual (grupos antiguos usan el de la categoría)
+        cupoMaximo: editGrupo.cupoMaximo ?? undefined,
       });
       toast.success("Grupo actualizado correctamente");
       setEditModalOpen(false);
@@ -391,7 +396,8 @@ export default function GruposPage() {
                           : 0;
                         const nivelId = categoria ? categoria.nivel.id : 0;
                         const cantidadActual = grupo.deportistas?.length ?? 0;
-                        const cupoMaximo = categoria?.cantidadMax ?? null;
+                        const cupoMaximo =
+                          grupo.cupoEfectivo ?? grupo.cupoMaximo ?? categoria?.cantidadMax ?? null;
                         const grupoLleno =
                           cupoMaximo != null && cantidadActual >= cupoMaximo;
 
@@ -511,10 +517,9 @@ export default function GruposPage() {
                                         <Button
                                           size="sm"
                                           variant="outline"
-                                          disabled={grupoLleno}
                                           title={
                                             grupoLleno
-                                              ? "El grupo ya alcanzó su cupo máximo"
+                                              ? "El grupo ya alcanzó su cupo máximo: se pedirá confirmar para añadir"
                                               : undefined
                                           }
                                           onClick={() => {
@@ -605,7 +610,12 @@ export default function GruposPage() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 try {
-                  await api.post(`/api/grupos`, nuevoGrupo);
+                  const cupo = Number(nuevoGrupo.cupoMaximo);
+                  if (!Number.isInteger(cupo) || cupo < 1 || cupo > 500) {
+                    toast.error("Indica la cantidad máxima de deportistas (entre 1 y 500).");
+                    return;
+                  }
+                  await api.post(`/api/grupos`, { ...nuevoGrupo, cupoMaximo: cupo });
                   toast.success("Grupo creado exitosamente");
                   setCreateModalOpen(false);
                   setNuevoGrupo({
@@ -613,6 +623,7 @@ export default function GruposPage() {
                     tipoGrupoId: 0,
                     categoriaNivelId: 0,
                     estadoCategoriaNivel: 1,
+                    cupoMaximo: "",
                   });
                   fetchGrupos(); // recarga la lista
                 } catch (error) {
@@ -681,6 +692,24 @@ export default function GruposPage() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="cupoMaximoNuevo">Cantidad máxima de deportistas</Label>
+                <Input
+                  id="cupoMaximoNuevo"
+                  type="number"
+                  min={1}
+                  max={500}
+                  required
+                  value={nuevoGrupo.cupoMaximo}
+                  onChange={(e) =>
+                    setNuevoGrupo({ ...nuevoGrupo, cupoMaximo: e.target.value })
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Al superarla se mostrará un aviso y el entrenador o director decide si añade al deportista.
+                </p>
               </div>
 
               <div className="flex justify-end space-x-2">
@@ -793,6 +822,28 @@ export default function GruposPage() {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="cupoMaximoEditar">Cantidad máxima de deportistas</Label>
+                  <Input
+                    id="cupoMaximoEditar"
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={editGrupo.cupoMaximo ?? ""}
+                    placeholder={
+                      editGrupo.categoriaNivel?.cantidadMax != null
+                        ? `Por defecto: ${editGrupo.categoriaNivel.cantidadMax} (de la categoría)`
+                        : "Sin límite definido"
+                    }
+                    onChange={(e) =>
+                      setEditGrupo({
+                        ...editGrupo,
+                        cupoMaximo: e.target.value === "" ? null : Number(e.target.value),
+                      })
+                    }
+                  />
                 </div>
 
                 <div className="flex justify-end space-x-2">
