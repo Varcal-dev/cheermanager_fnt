@@ -157,7 +157,7 @@ export function MiniPieChart({
               <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
             ))}
           </Pie>
-          <RTooltip formatter={(v: number) => (formatter ? formatter(v) : v)} />
+          <RTooltip formatter={(v) => (formatter ? formatter(Number(v)) : v)} />
         </PieChart>
       </ResponsiveContainer>
       <div className="space-y-1.5 flex-1">

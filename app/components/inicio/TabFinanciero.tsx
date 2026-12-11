@@ -103,7 +103,7 @@ export default function TabFinanciero({ estado }: { estado: CargaPerezosa<Resume
                       <CartesianGrid strokeDasharray="3 3" vertical={false} />
                       <XAxis dataKey="mes" fontSize={12} />
                       <YAxis fontSize={12} tickFormatter={(v) => `${Math.round(v / 1000)}k`} />
-                      <RTooltip formatter={(v: number) => formatCOP(v)} contentStyle={{ fontSize: 12 }} />
+                      <RTooltip formatter={(v) => formatCOP(Number(v))} contentStyle={{ fontSize: 12 }} />
                       <Bar dataKey="recaudado" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>

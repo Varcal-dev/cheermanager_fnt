@@ -169,7 +169,7 @@ export default function MetricasAsistencia({ grupos }: { grupos: { id: number; n
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="semana" tick={{ fontSize: 12 }} />
                     <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12 }} width={44} />
-                    <RTooltip formatter={(v: number) => `${v}%`} />
+                    <RTooltip formatter={(v) => `${v}%`} />
                     <Bar dataKey="porcentaje" name="Asistencia" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -186,7 +186,7 @@ export default function MetricasAsistencia({ grupos }: { grupos: { id: number; n
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="dia" tick={{ fontSize: 12 }} />
                     <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12 }} width={44} />
-                    <RTooltip formatter={(v: number) => `${v}%`} />
+                    <RTooltip formatter={(v) => `${v}%`} />
                     <Bar dataKey="porcentaje" name="Asistencia" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>

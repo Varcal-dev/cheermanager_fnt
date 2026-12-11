@@ -101,7 +101,7 @@ export default function TabEvaluacion({
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="fecha" fontSize={11} tickFormatter={(v) => new Date(v).toLocaleDateString()} />
                 <YAxis fontSize={11} />
-                <RTooltip labelFormatter={(v) => new Date(v).toLocaleDateString()} />
+                <RTooltip labelFormatter={(v) => new Date(v as string).toLocaleDateString()} />
                 <Line
                   type="monotone"
                   dataKey="puntajeTotal"

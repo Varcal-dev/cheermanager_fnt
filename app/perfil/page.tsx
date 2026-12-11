@@ -438,7 +438,7 @@ function PerfilContent() {
                           mode="single"
                           selected={date}
                           onSelect={setDate}
-                          initialFocus
+                          autoFocus
                           disabled={!isEditing}
                         />
                       </PopoverContent>

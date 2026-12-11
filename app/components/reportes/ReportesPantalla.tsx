@@ -239,7 +239,7 @@ export default function ReportesPantalla() {
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="etiqueta" tickLine={false} fontSize={12} />
                     <YAxis tickLine={false} fontSize={12} tickFormatter={(v) => (v >= 1_000_000 ? `${v / 1_000_000}M` : v >= 1000 ? `${v / 1000}k` : String(v))} width={48} />
-                    <RTooltip formatter={(v: number) => formatCOP(v)} />
+                    <RTooltip formatter={(v) => formatCOP(Number(v))} />
                     <Legend />
                     <Bar dataKey="facturado" name="Facturado" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="cobrado" name="Cobrado" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
