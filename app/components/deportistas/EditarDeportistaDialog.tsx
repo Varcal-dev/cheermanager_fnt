@@ -27,9 +27,12 @@ interface FormEdicion {
   fechaRegistro: string;
   contactoEmergencia: string;
   convenioId: number | "";
+  /** Versiones que leyó el formulario: si otro usuario guardó antes, el servidor responde 409. */
+  version?: number;
+  personaVersion?: number;
 }
 
-function desdeDeportista(d: Deportista | null): FormEdicion {
+export function desdeDeportista(d: Deportista | null): FormEdicion {
   return {
     id: d?.deportistaId || "",
     nombre: d?.nombre || "",
@@ -47,6 +50,8 @@ function desdeDeportista(d: Deportista | null): FormEdicion {
     fechaRegistro: d?.fechaRegistro || "",
     contactoEmergencia: d?.contactoEmergencia || "",
     convenioId: d?.convenioId ?? "",
+    version: d?.version,
+    personaVersion: d?.personaVersion,
   };
 }
 
@@ -114,6 +119,14 @@ export default function EditarDeportistaDialog({
         toast.success("Deportista actualizado correctamente");
       })
       .catch((error) => {
+        if (error?.response?.status === 409) {
+          // Otro usuario guardó este deportista mientras se editaba: se recarga la lista para que la próxima
+          // edición parta de los datos vigentes, en vez de pisar su cambio.
+          toast.warn(error?.response?.data?.message || "Otro usuario modificó este deportista. Vuelve a abrirlo para editarlo.");
+          onOpenChange(false);
+          onGuardado();
+          return;
+        }
         console.error("Error al actualizar deportista", error);
         toast.error(error?.response?.data?.message || error?.response?.data || "No se pudo actualizar el deportista.");
       });

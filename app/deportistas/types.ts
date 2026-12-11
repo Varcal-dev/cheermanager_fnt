@@ -26,6 +26,9 @@ export interface Deportista {
   grupos: string[];
   /** false si no tiene ningún acudiente vinculado. */
   tieneAcudiente?: boolean;
+  /** Versiones leídas (concurrencia optimista): el formulario de edición las devuelve al guardar. */
+  version?: number;
+  personaVersion?: number;
 }
 
 export interface Nivel {
