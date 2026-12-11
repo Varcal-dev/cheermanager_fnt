@@ -16,12 +16,14 @@ export default function PasoGrupo({
   deportistaId: number;
   guardando: boolean;
   onVolver: () => void;
-  onConfirmar: (grupoId: number, grupoNombre: string) => Promise<void>;
+  onConfirmar: (grupoId: number, grupoNombre: string, observaciones?: string) => Promise<void>;
 }) {
   const [cargando, setCargando] = useState(true);
   const [elegibles, setElegibles] = useState<GrupoElegible[]>([]);
   const [noElegibles, setNoElegibles] = useState<GrupoElegible[]>([]);
   const [mostrarNoElegibles, setMostrarNoElegibles] = useState(false);
+  // Grupo lleno pendiente de confirmar: el entrenador/director decide si se pasa del cupo.
+  const [confirmandoLleno, setConfirmandoLleno] = useState<GrupoElegible | null>(null);
   const planSesiones = [...elegibles, ...noElegibles].find((g) => g.sesionesPlan != null)?.sesionesPlan ?? null;
 
   useEffect(() => {
@@ -80,12 +82,44 @@ export default function PasoGrupo({
               <Button
                 size="sm"
                 disabled={guardando}
-                onClick={() => onConfirmar(g.grupoId, g.nombreGrupo)}
+                onClick={() =>
+                  g.cupoMaximo != null && g.cupoActual >= g.cupoMaximo
+                    ? setConfirmandoLleno(g)
+                    : onConfirmar(g.grupoId, g.nombreGrupo)
+                }
               >
                 {guardando ? "Asignando..." : "Asignar"}
               </Button>
             </div>
           ))}
+        </div>
+      )}
+
+      {confirmandoLleno && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 space-y-2">
+          <p>
+            <strong>{confirmandoLleno.nombreGrupo}</strong> ya alcanzó su cupo máximo ({confirmandoLleno.cupoActual}/{confirmandoLleno.cupoMaximo}).
+            ¿Quieres añadir al deportista de todos modos?
+          </p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={guardando}
+              onClick={async () => {
+                const g = confirmandoLleno;
+                try {
+                  await onConfirmar(g.grupoId, g.nombreGrupo, "Cupo superado: añadido por decisión del usuario al matricular");
+                } finally {
+                  setConfirmandoLleno(null);
+                }
+              }}
+            >
+              Añadir de todos modos
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setConfirmandoLleno(null)}>
+              Cancelar
+            </Button>
+          </div>
         </div>
       )}
 

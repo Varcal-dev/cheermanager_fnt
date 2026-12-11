@@ -94,13 +94,17 @@ export function useMatriculaState(estadoInicial: EstadoMatricula = ESTADO_INICIA
     // Paso 3 → agrega al grupo. Si el usuario cierra el modal justo antes de
     // este paso, la fila de inscripciones ya lo muestra como "sin grupo" y
     // puede retomar aquí mismo desde ahí.
-    const confirmarGrupo = async (grupoId: number, grupoNombre: string) => {
+    const confirmarGrupo = async (
+        grupoId: number,
+        grupoNombre: string,
+        observaciones = "",
+    ) => {
         if (!estado.deportista) return;
         setGuardando(true);
         try {
             await api.post(`/api/grupos/${grupoId}/agregar-deportistas`, {
                 deportistaId: estado.deportista.deportista_id,
-                observaciones: "",
+                observaciones,
             });
             setEstado((prev) => ({ ...prev, grupoId, grupoNombre, paso: "confirmacion" }));
             toast.success("Deportista asignado al grupo correctamente");
