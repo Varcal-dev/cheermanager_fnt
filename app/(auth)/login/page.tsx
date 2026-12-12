@@ -5,7 +5,7 @@ import { Logo } from "@/app/components/brand/Logo";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, LogIn } from "lucide-react";
-import { api, setAuthToken } from "@/lib/api";
+import { api, iniciarSesion } from "@/lib/api";
 import { useUser } from "@/context/UserContext";
 
 import { Button } from "@/components/ui/button";
@@ -55,7 +55,8 @@ export default function LoginPage() {
       });
 
       if (response.data.success) {
-        setAuthToken(response.data.token);
+        // El token queda en una cookie HttpOnly; aquí solo se guarda cuándo vence.
+        iniciarSesion({ exp: Number(response.data.expiraEn) || Date.now() + 60 * 60 * 1000 });
         // Refrescamos el UserContext ANTES de navegar para que el resto de la
         // app (Sidebar, ProtectedRoute, etc.) ya tenga el usuario/permisos
         // cargados en cuanto llegue a la siguiente pantalla.

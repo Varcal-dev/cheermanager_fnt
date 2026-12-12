@@ -8,7 +8,7 @@ import { toast } from "react-toastify";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ClaveTemporalDialog from "@/app/components/Forms/ClaveTemporalDialog";
 import { entrarComoSoporte } from "@/app/components/SoporteBanner";
-import { api, getAuthToken, getErrorMessage } from "@/lib/api";
+import { api, getErrorMessage } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -116,7 +116,7 @@ export default function ClubDetallePage() {
     setEntrando(true);
     try {
       const res = await api.post(`/api/plataforma/clubes/${clubId}/acceso`);
-      entrarComoSoporte(res.data.token, getAuthToken());
+      entrarComoSoporte({ club: res.data.clubNombre, duracionMs: Number(res.data.expiraEnMs) });
     } catch (error) {
       toast.error(getErrorMessage(error, "No se pudo entrar al club"));
       setEntrando(false);

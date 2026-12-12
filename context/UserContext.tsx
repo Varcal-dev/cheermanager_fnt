@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { api, getAuthToken, clearAuthToken, datosSoporte } from "@/lib/api";
+import { api, haySesion, limpiarSesionLocal, datosSoporte } from "@/lib/api";
 
 // El backend expone el usuario autenticado vía GET /api/usuario/me, que devuelve
 // un UsuarioDTO (ver com.varcal.cheermanager.DTO.Ath.UsuarioDTO). Ojo: ese DTO NO
@@ -60,8 +60,8 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [clubNombre, setClubNombre] = useState<string | null>(null);
 
   const fetchUserData = useCallback(async () => {
-    const token = getAuthToken();
-    if (!token) {
+    const hayToken = haySesion();
+    if (!hayToken) {
       setUser(null);
       setPermissions([]);
       setClubNombre(null);
@@ -102,7 +102,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       }
     } catch (error) {
       // Token inválido/expirado o el backend no respondió: cerramos sesión local.
-      clearAuthToken();
+      limpiarSesionLocal();
 
       if (error instanceof Error) {
         console.error("Error al obtener datos del usuario:", error);

@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { simularApi, crearToken, tokenGuardado } from "./helpers/api";
+import { simularApi, tokenGuardado } from "./helpers/api";
 
 test.describe("Inicio de sesión", () => {
-  test("credenciales correctas: guarda el token y entra al inicio", async ({ page }) => {
+  test("credenciales correctas: guarda la sesión y entra al inicio", async ({ page }) => {
     const api = await simularApi(page, { permisos: ["ver_dash_inicio"] });
-    api.responder("POST", "/api/login", { success: true, token: crearToken(), requiereCambioPassword: false });
+    api.responder("POST", "/api/login", { success: true, expiraEn: Date.now() + 3_600_000, requiereCambioPassword: false });
 
     await page.goto("/login");
     await page.locator("#email").fill("ana@club.test");
@@ -21,7 +21,7 @@ test.describe("Inicio de sesión", () => {
     await expect(page.getByTitle("Cerrar sesión").first()).toBeVisible();
   });
 
-  test("credenciales erróneas: muestra el mensaje del servidor, no guarda token y se queda en /login", async ({ page }) => {
+  test("credenciales erróneas: muestra el mensaje del servidor, no guarda sesión y se queda en /login", async ({ page }) => {
     const api = await simularApi(page);
     api.responder("POST", "/api/login", { success: false, message: "Correo o contraseña incorrectos" }, 401);
 
@@ -55,7 +55,7 @@ test.describe("Inicio de sesión", () => {
 
   test("con la clave por defecto obliga a cambiarla antes de entrar", async ({ page }) => {
     const api = await simularApi(page, { usuario: { requiereCambioPassword: true } });
-    api.responder("POST", "/api/login", { success: true, token: crearToken(), requiereCambioPassword: true });
+    api.responder("POST", "/api/login", { success: true, expiraEn: Date.now() + 3_600_000, requiereCambioPassword: true });
 
     await page.goto("/login");
     await page.locator("#email").fill("deportista@club.test");

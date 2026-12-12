@@ -3,19 +3,14 @@
 import { useEffect, useState } from "react";
 import { LifeBuoy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { api, clearAuthToken, datosSoporte, setAuthToken } from "@/lib/api";
+import { api, datosSoporte, iniciarSesion, limpiarSesionLocal } from "@/lib/api";
 
-/** Clave (en sessionStorage, por pestaña) donde se guarda el token del superadmin mientras está en modo soporte. */
-export const TOKEN_PLATAFORMA_KEY = "cheer_manager_token_plataforma";
-
-/** Cambia a la sesión de soporte de un club: guarda el token actual del superadmin y activa el de soporte. */
-export function entrarComoSoporte(tokenSoporte: string, tokenActual: string | null) {
-  try {
-    if (tokenActual) sessionStorage.setItem(TOKEN_PLATAFORMA_KEY, tokenActual);
-  } catch {
-    /* sin sessionStorage: al volver se pedirá iniciar sesión */
-  }
-  setAuthToken(tokenSoporte);
+/**
+ * Pasa a la sesión de soporte de un club. El back ya puso la cookie de soporte y guardó (también en cookie HttpOnly) la
+ * sesión de plataforma del superadmin para volver a ella: aquí solo se anota lo que la pantalla necesita mostrar.
+ */
+export function entrarComoSoporte(datos: { club: string; duracionMs: number }) {
+  iniciarSesion({ exp: Date.now() + datos.duracionMs, soporte: true, club: datos.club });
   window.location.href = "/";
 }
 
@@ -31,24 +26,18 @@ export default function SoporteBanner() {
 
   const volver = async () => {
     try {
-      await api.post("/api/logout", {}); // revoca el token de soporte y deja registro
+      // Revoca el token de soporte y restaura la sesión de plataforma (si el back la guardó).
+      const res = await api.post("/api/soporte/volver", {});
+      if (res.data?.restaurada && typeof res.data.expiraEn === "number") {
+        iniciarSesion({ exp: res.data.expiraEn });
+        window.location.href = "/clubes";
+        return;
+      }
     } catch {
-      /* se vuelve igual */
+      /* se vuelve a pedir inicio de sesión */
     }
-    let guardado: string | null = null;
-    try {
-      guardado = sessionStorage.getItem(TOKEN_PLATAFORMA_KEY);
-      sessionStorage.removeItem(TOKEN_PLATAFORMA_KEY);
-    } catch {
-      guardado = null;
-    }
-    if (guardado) {
-      setAuthToken(guardado);
-      window.location.href = "/clubes";
-    } else {
-      clearAuthToken();
-      window.location.href = "/login";
-    }
+    limpiarSesionLocal();
+    window.location.href = "/login";
   };
 
   return (

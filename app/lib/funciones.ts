@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, getAuthToken } from "@/lib/api";
+import { api, haySesion } from "@/lib/api";
 
 // Funciones (módulos) que trae el plan del club (V39) y las que está perdiendo tras bajar de plan (V41).
 // Lo que el plan no trae NO se oculta: el menú, la paleta y la propia pantalla lo muestran con un candado y la
@@ -111,7 +111,7 @@ export function infoDeFuncion(datos: FuncionesDelPlan | null, funcion?: string):
 export function useFunciones() {
   const [datos, setDatos] = useState<FuncionesDelPlan | null>(null);
   useEffect(() => {
-    if (!getAuthToken()) return;
+    if (!haySesion()) return;
     let activo = true;
     cargar()
       .then((d) => activo && setDatos(d))

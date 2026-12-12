@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { TOKEN_KEY, conSesion, crearToken, simularApi, tokenGuardado } from "./helpers/api";
+import { conSesion, simularApi, sembrarSesion, tokenGuardado } from "./helpers/api";
 
 test.describe("Rutas protegidas", () => {
   test("sin sesión, una pantalla privada manda a /login", async ({ page }) => {
@@ -145,8 +145,8 @@ test.describe("Rutas protegidas", () => {
 
   test("la sesión de soporte no obliga a cambiar la clave del administrador del club", async ({ page }) => {
     await simularApi(page, { permisos: ["ver_pago"], usuario: { requiereCambioPassword: true } });
-    const token = crearToken(60, { soporte: true, soporteClub: "Club de Prueba", soportePor: "root@cheer.test" });
-    await page.addInitScript(([clave, valor]) => window.localStorage.setItem(clave, valor), [TOKEN_KEY, token]);
+    await page.context().addCookies([{ name: "cm_sesion", value: "e2e", url: "http://localhost:3100" }]);
+    await sembrarSesion(page, { exp: Date.now() + 60 * 60_000, soporte: true, club: "Club de Prueba", por: "root@cheer.test" });
 
     await page.goto("/pagos");
 
