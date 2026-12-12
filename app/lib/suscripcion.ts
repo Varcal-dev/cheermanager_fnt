@@ -21,7 +21,7 @@ export interface ResumenSuscripcion {
   planId: number | null;
   planCodigo: string | null;
   planNombre: string | null;
-  precioMensual: number | null;
+  precioMensual: number | null; // el que se le cobra al club: el pactado, o si no el del plan
   estadoSuscripcion: EstadoSuscripcion | null;
   vigencia: Vigencia;
   vigenteHasta: string | null; // yyyy-MM-dd
@@ -33,6 +33,8 @@ export interface ResumenSuscripcion {
   deportistasActivos: number;
   notas: string | null;
   cupoExtraPaquetes: number; // deportistas que suman los paquetes vigentes (ya incluidos en limiteEfectivo)
+  precioPlan: number | null; // precio de lista del plan
+  precioPactado: number | null; // precio propio pactado con este club (null = el de lista)
 }
 
 export interface ActualizarSuscripcion {
@@ -44,6 +46,8 @@ export interface ActualizarSuscripcion {
   limiteDeportistas?: number;
   quitarLimite?: boolean;
   notas?: string;
+  precioPactado?: number;
+  quitarPrecioPactado?: boolean;
 }
 
 export interface PagoSuscripcionInput {
