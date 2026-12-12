@@ -6,6 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { obtenerGruposElegibles, GrupoElegible } from "@/app/lib/matricula";
 import { toast } from "react-toastify";
+import { useUser } from "@/context/UserContext";
+
+const lleno = (g: GrupoElegible) => g.cupoMaximo != null && g.cupoActual >= g.cupoMaximo;
 
 export default function PasoGrupo({
   deportistaId,
@@ -18,6 +21,8 @@ export default function PasoGrupo({
   onVolver: () => void;
   onConfirmar: (grupoId: number, grupoNombre: string, observaciones?: string) => Promise<void>;
 }) {
+  const { permissions } = useUser();
+  const puedeSuperarCupo = permissions.includes("superar_cupo_grupo");
   const [cargando, setCargando] = useState(true);
   const [elegibles, setElegibles] = useState<GrupoElegible[]>([]);
   const [noElegibles, setNoElegibles] = useState<GrupoElegible[]>([]);
@@ -81,9 +86,10 @@ export default function PasoGrupo({
               </div>
               <Button
                 size="sm"
-                disabled={guardando}
+                disabled={guardando || (lleno(g) && !puedeSuperarCupo)}
+                title={lleno(g) && !puedeSuperarCupo ? "Grupo lleno: solo un administrador puede superar el cupo" : undefined}
                 onClick={() =>
-                  g.cupoMaximo != null && g.cupoActual >= g.cupoMaximo
+                  lleno(g)
                     ? setConfirmandoLleno(g)
                     : onConfirmar(g.grupoId, g.nombreGrupo)
                 }
