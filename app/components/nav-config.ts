@@ -12,6 +12,7 @@ import {
   UserPlus,
   MapPin,
   Package,
+  BadgeDollarSign,
   Coins,
   Plane,
   ClipboardList,
@@ -297,6 +298,7 @@ export const NAV_SECTIONS: NavSection[] = [
     ambito: "plataforma",
     items: [
       { href: "/clubes", label: "Clubes", icon: Building2 },
+      { href: "/clubes/planes", label: "Planes y tarifas", icon: BadgeDollarSign },
       { href: "/clubes/paquetes", label: "Paquetes de cupo", icon: Package },
       { href: "/rubrica", label: "Rúbrica global", icon: ListChecks },
       { href: "/usuarios", label: "Equipo de plataforma", icon: Users },

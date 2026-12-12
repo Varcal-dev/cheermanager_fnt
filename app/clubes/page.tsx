@@ -30,6 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { parsePrecio } from "@/app/lib/planesSaas";
 import {
   ETIQUETA_VIGENCIA,
   fechaCorta,
@@ -91,6 +92,7 @@ export default function ClubesPage() {
     sinVencimiento: false,
     diasGracia: "5",
     limite: "",
+    precioPactado: "",
     notas: "",
   });
   const [pago, setPago] = useState(FORM_PAGO);
@@ -162,6 +164,7 @@ export default function ClubesPage() {
       sinVencimiento: s.vigenteHasta === null,
       diasGracia: String(s.diasGracia ?? 5),
       limite: s.limiteDeportistas !== null ? String(s.limiteDeportistas) : "",
+      precioPactado: s.precioPactado !== null ? String(s.precioPactado) : "",
       notas: s.notas ?? "",
     });
     setPagos([]);
@@ -175,7 +178,14 @@ export default function ClubesPage() {
   const aplicarResumen = (r: ResumenSuscripcion) => {
     setSuscripciones((prev) => ({ ...prev, [r.clubId]: r }));
     setEditando(r);
-    setAjuste((a) => ({ ...a, vigenteHasta: r.vigenteHasta ?? "", sinVencimiento: r.vigenteHasta === null, estado: r.estadoSuscripcion ?? a.estado }));
+    setAjuste((a) => ({
+      ...a,
+      vigenteHasta: r.vigenteHasta ?? "",
+      sinVencimiento: r.vigenteHasta === null,
+      estado: r.estadoSuscripcion ?? a.estado,
+      planId: r.planId ? String(r.planId) : a.planId,
+      precioPactado: r.precioPactado !== null ? String(r.precioPactado) : "",
+    }));
   };
 
   const guardarAjuste = async () => {
@@ -188,6 +198,12 @@ export default function ClubesPage() {
     const limiteTexto = ajuste.limite.trim();
     if (limiteTexto !== "" && (!Number.isInteger(Number(limiteTexto)) || Number(limiteTexto) < 1)) {
       toast.error("El límite de deportistas debe ser un entero de al menos 1 (o vacío para usar el del plan)");
+      return;
+    }
+    const pactadoTexto = ajuste.precioPactado.trim();
+    const pactado = pactadoTexto === "" ? null : parsePrecio(pactadoTexto);
+    if (pactadoTexto !== "" && pactado === null) {
+      toast.error("El precio pactado debe ser un valor positivo (máximo 2 decimales), o vacío para usar el del plan");
       return;
     }
     if (!ajuste.sinVencimiento && !ajuste.vigenteHasta) {
@@ -204,6 +220,8 @@ export default function ClubesPage() {
         diasGracia: gracia,
         limiteDeportistas: limiteTexto === "" ? undefined : Number(limiteTexto),
         quitarLimite: limiteTexto === "",
+        precioPactado: pactado ?? undefined,
+        quitarPrecioPactado: pactado === null && editando.precioPactado !== null && ajuste.planId === String(editando.planId ?? ""),
         notas: ajuste.notas,
       });
       aplicarResumen(r);
@@ -248,6 +266,11 @@ export default function ClubesPage() {
   };
 
   const planSeleccionado = useMemo(() => planes.find((p) => String(p.id) === ajuste.planId) ?? null, [planes, ajuste.planId]);
+  // Lo que se le cobra al club: su precio pactado (si lo tiene y sigue en el mismo plan) o el de lista del plan.
+  const precioDeCobro =
+    editando?.precioPactado != null && String(editando.planId ?? "") === ajuste.planId
+      ? editando.precioPactado
+      : (planSeleccionado?.precioMensual ?? null);
 
   return (
     <ProtectedRoute requiredPermission="gestionar_clubes">
@@ -450,13 +473,13 @@ export default function ClubesPage() {
                   <div>
                     <Label>Monto cobrado (COP)</Label>
                     <Input inputMode="numeric" value={pago.monto} onChange={(e) => setPago({ ...pago, monto: e.target.value })} />
-                    {planSeleccionado?.precioMensual != null && (
+                    {precioDeCobro != null && (
                       <button
                         type="button"
                         className="mt-1 text-xs text-primary underline"
-                        onClick={() => setPago({ ...pago, monto: String(planSeleccionado.precioMensual! * (Number(pago.meses) || 1)) })}
+                        onClick={() => setPago({ ...pago, monto: String(precioDeCobro * (Number(pago.meses) || 1)) })}
                       >
-                        Usar el precio del plan ({dinero(planSeleccionado.precioMensual)} por mes)
+                        Usar el precio {editando?.precioPactado != null ? "pactado" : "del plan"} ({dinero(precioDeCobro)} por mes)
                       </button>
                     )}
                   </div>
@@ -566,7 +589,19 @@ export default function ClubesPage() {
                     <Label>Días de gracia (solo suscripción activa)</Label>
                     <Input inputMode="numeric" value={ajuste.diasGracia} onChange={(e) => setAjuste({ ...ajuste, diasGracia: e.target.value })} />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div>
+                    <Label>Precio pactado con este club (COP/mes)</Label>
+                    <Input
+                      inputMode="decimal"
+                      placeholder={planSeleccionado?.precioMensual != null ? `vacío = el del plan (${dinero(planSeleccionado.precioMensual)})` : "vacío = el del plan"}
+                      value={ajuste.precioPactado}
+                      onChange={(e) => setAjuste({ ...ajuste, precioPactado: e.target.value })}
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Prevalece sobre el precio del plan en el cobro en línea. Al cambiar de plan se reinicia.
+                    </p>
+                  </div>
+                  <div>
                     <Label>Límite propio de deportistas activos</Label>
                     <Input
                       inputMode="numeric"
