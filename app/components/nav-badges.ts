@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getAuthToken } from "@/lib/api";
+import { haySesion } from "@/lib/api";
 import { listarInteresados } from "@/app/lib/interesados";
 import { listarSolicitudes as listarSolicitudesInscripcion } from "@/app/lib/portal";
 import { listarAlertas } from "@/app/lib/vencimientos";
@@ -80,7 +80,7 @@ export function useNavBadges(keys: BadgeKey[], ruta: string): Badges {
   const clave = Array.from(new Set(keys)).sort().join(",");
 
   const cargar = useCallback(async () => {
-    if (!clave || !getAuthToken()) return;
+    if (!clave || !haySesion()) return;
     const lista = clave.split(",") as BadgeKey[];
     ultimaCarga.current = Date.now();
     const resultados = await Promise.allSettled(lista.map((k) => CARGADORES[k]()));

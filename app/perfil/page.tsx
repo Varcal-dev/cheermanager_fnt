@@ -4,7 +4,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
-import { api, clearAuthToken } from "@/lib/api";
+import { api, limpiarSesionLocal } from "@/lib/api";
 import { useUser } from "@/context/UserContext";
 import {
   Card,
@@ -202,7 +202,7 @@ function PerfilContent() {
     } catch (err) {
       // Si el logout en el backend falla igual limpiamos la sesión local.
     } finally {
-      clearAuthToken();
+      limpiarSesionLocal();
       setUser(null);
       router.push("/login");
     }

@@ -6,7 +6,8 @@ import type { Page, Route } from "@playwright/test";
  * enteran (no son pruebas de contrato).
  */
 
-export const TOKEN_KEY = "cheer_manager_token"; // igual que lib/api.ts
+export const SESION_KEY = "cheer_manager_sesion"; // igual que lib/api.ts
+export const COOKIE_SESION = "cm_sesion"; // la cookie HttpOnly que pone el back
 
 function base64url(valor: unknown): string {
   return Buffer.from(JSON.stringify(valor)).toString("base64url");
@@ -127,8 +128,8 @@ export async function simularApi(page: Page, opciones: OpcionesSesion = {}): Pro
       };
       peticiones.push(peticion);
 
-      // Sin token el backend real responde 401: sin esto, "no haber iniciado sesion" parecería una sesion valida.
-      const sinSesion = !solicitud.headers()["authorization"];
+      // Sin la cookie de sesión el backend real responde 401: sin esto, "no haber iniciado sesion" parecería una sesion valida.
+      const sinSesion = !(await solicitud.allHeaders())["cookie"]?.includes(`${COOKIE_SESION}=`);
       if (sinSesion && !PUBLICOS.some((p) => peticion.ruta.startsWith(p))) {
         await route.fulfill({
           status: 401, contentType: "application/json", body: JSON.stringify({ message: "No autenticado" }),
@@ -142,7 +143,16 @@ export async function simularApi(page: Page, opciones: OpcionesSesion = {}): Pro
       }
       const { estado, cuerpo: generador } = preparada ?? { estado: 200, cuerpo: peticion.metodo === "GET" ? [] : {} };
       const contenido = typeof generador === "function" ? (generador as (p: Peticion) => unknown)(peticion) : generador;
-      await route.fulfill({ status: estado, contentType: "application/json", body: JSON.stringify(contenido) });
+      // Como el back real: el login y la renovación ponen la cookie de sesión; el logout la borra.
+      const headers: Record<string, string> = {};
+      if (estado < 400 && ["/api/login", "/api/refresh-token"].includes(peticion.ruta)) {
+        headers["set-cookie"] = `${COOKIE_SESION}=e2e; Path=/; HttpOnly`;
+      } else if (peticion.ruta === "/api/logout") {
+        headers["set-cookie"] = `${COOKIE_SESION}=; Path=/; Max-Age=0; HttpOnly`;
+      }
+      await route.fulfill({
+        status: estado, contentType: "application/json", headers, body: JSON.stringify(contenido),
+      });
     },
   );
 
@@ -154,12 +164,21 @@ export async function simularApi(page: Page, opciones: OpcionesSesion = {}): Pro
   };
 }
 
+/** Cookie de sesión simulada: el mock de la API la exige (sin ella responde 401, como el back real). */
+const cookieSesion = (url: string) => ({ name: COOKIE_SESION, value: "e2e", url });
+
 /**
- * Deja la sesión abierta (token en localStorage) y la API simulada. El token se siembra UNA vez por pestaña: si la
- * aplicación lo borra (sesión caducada), no reaparece al recargar.
+ * Deja la sesión abierta (cookie de sesión + datos de sesión en localStorage) y la API simulada. Los datos se siembran
+ * UNA vez por pestaña: si la aplicación los borra (sesión caducada), no reaparecen al recargar.
  */
 export async function conSesion(page: Page, opciones: OpcionesSesion = {}): Promise<ApiSimulada> {
-  const token = crearToken();
+  await page.context().addCookies([cookieSesion("http://localhost:3100")]);
+  await sembrarSesion(page, { exp: Date.now() + 120 * 60_000 });
+  return simularApi(page, opciones);
+}
+
+/** Siembra los datos de sesión (vencimiento y, si aplica, soporte) en localStorage, una vez por pestaña. */
+export async function sembrarSesion(page: Page, datos: { exp: number; soporte?: boolean; club?: string; por?: string }) {
   await page.addInitScript(
     ([clave, valor]) => {
       if (!window.sessionStorage.getItem("__e2e_sesion_sembrada")) {
@@ -167,12 +186,11 @@ export async function conSesion(page: Page, opciones: OpcionesSesion = {}): Prom
         window.sessionStorage.setItem("__e2e_sesion_sembrada", "1");
       }
     },
-    [TOKEN_KEY, token],
+    [SESION_KEY, JSON.stringify(datos)],
   );
-  return simularApi(page, opciones);
 }
 
-/** Lee el token guardado (null = no hay sesión). */
+/** Lee los datos de sesión guardados (null = no hay sesión). */
 export function tokenGuardado(page: Page): Promise<string | null> {
-  return page.evaluate((clave) => window.localStorage.getItem(clave), TOKEN_KEY);
+  return page.evaluate((clave) => window.localStorage.getItem(clave), SESION_KEY);
 }

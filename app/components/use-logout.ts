@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
-import { api, clearAuthToken } from "@/lib/api";
+import { api, limpiarSesionLocal } from "@/lib/api";
 import { useUser } from "@/context/UserContext";
 
 /** Cierre de sesión compartido por la barra superior (escritorio/tablet) y la hoja "Más" (teléfono). */
@@ -11,7 +11,7 @@ export function useLogout() {
   const { setUser } = useUser();
 
   const salir = () => {
-    clearAuthToken();
+    limpiarSesionLocal();
     setUser(null);
     router.push("/login");
   };

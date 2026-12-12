@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Info } from "lucide-react";
-import { getAuthToken } from "@/lib/api";
+import { haySesion } from "@/lib/api";
 import { fechaCorta, suscripcionApi, type ResumenSuscripcion } from "@/app/lib/suscripcion";
 
 // Franja bajo la barra superior que avisa del estado de la suscripción del club:
@@ -48,7 +48,7 @@ export default function AvisoSuscripcion() {
   const [resumen, setResumen] = useState<ResumenSuscripcion | null>(null);
 
   useEffect(() => {
-    if (!getAuthToken()) return;
+    if (!haySesion()) return;
     let activo = true;
     suscripcionApi
       .propia()

@@ -1,35 +1,64 @@
 "use client";
 
-import axios, { type AxiosRequestHeaders, type InternalAxiosRequestConfig } from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081";
-export const TOKEN_KEY = "cheer_manager_token";
+// La sesión vive en una cookie HttpOnly que pone el back (cm_sesion): el JavaScript de la página NO puede leer el token,
+// así que un XSS ya no se lo lleva. Aquí solo se guardan datos NO secretos para la interfaz: cuándo vence la sesión y,
+// en modo soporte, a qué club se entró.
+export const SESION_KEY = "cheer_manager_sesion";
+/** Clave donde antes se guardaba el token. Se borra al cargar para no dejar un token viejo en el navegador. */
+const TOKEN_LEGADO_KEY = "cheer_manager_token";
+
+export interface DatosSesion {
+  /** Vencimiento (ms desde 1970) del token vigente. */
+  exp: number;
+  soporte?: boolean;
+  club?: string;
+  por?: string;
+}
 
 export const api = axios.create({
   baseURL: API_URL,
+  withCredentials: true, // envía la cookie de sesión a la API
 });
 
-const getStoredToken = () => {
-  if (typeof window === "undefined") {
+try {
+  if (typeof window !== "undefined") window.localStorage.removeItem(TOKEN_LEGADO_KEY);
+} catch {
+  /* sin localStorage */
+}
+
+export function leerSesion(): DatosSesion | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const bruto = window.localStorage.getItem(SESION_KEY);
+    if (!bruto) return null;
+    const d = JSON.parse(bruto);
+    return d && typeof d.exp === "number" ? (d as DatosSesion) : null;
+  } catch {
     return null;
   }
+}
 
-  return window.localStorage.getItem(TOKEN_KEY);
-};
-
-const setAuthorizationHeader = (token: string | null) => {
-  if (typeof window === "undefined") {
-    return;
+function guardarSesion(datos: DatosSesion | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (datos) window.localStorage.setItem(SESION_KEY, JSON.stringify(datos));
+    else window.localStorage.removeItem(SESION_KEY);
+  } catch {
+    /* sin localStorage */
   }
+}
 
-  if (token) {
-    api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-  } else {
-    delete api.defaults.headers.common["Authorization"];
-  }
-};
+/** Hay una sesión iniciada en este navegador (la validez real la decide el back con la cookie). */
+export const haySesion = () => leerSesion() !== null;
 
-setAuthorizationHeader(getStoredToken());
+/** Registra la sesión recién creada (login o entrada a soporte). El token ya quedó en la cookie. */
+export const iniciarSesion = (datos: DatosSesion) => guardarSesion(datos);
+
+/** Olvida la sesión en este navegador (el back borra la cookie en /api/logout; un 401 la deja inservible). */
+export const limpiarSesionLocal = () => guardarSesion(null);
 
 // --- Renovación silenciosa de la sesión ---------------------------------------------------------------------
 // El token dura 60 min. Mientras el usuario sigue trabajando, cuando le quedan menos de 30 min se pide uno nuevo con
@@ -39,55 +68,28 @@ const RENOVAR_CUANDO_QUEDA_MENOS_DE_MS = 30 * 60 * 1000;
 const RUTAS_SIN_RENOVAR = ["/api/login", "/api/logout", "/api/refresh-token", "/api/forgot-password", "/api/reset-password"];
 let renovacionEnCurso: Promise<void> | null = null;
 
-/** Expiración (ms desde 1970) leída del payload del JWT, o null si no se puede leer. */
-export function expiracionDelToken(token: string): number | null {
-  try {
-    const payload = token.split(".")[1];
-    if (!payload) return null;
-    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const json = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
-    const exp = JSON.parse(json).exp;
-    return typeof exp === "number" ? exp * 1000 : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Claims del JWT (sin verificar firma: solo para mostrar cosas en la UI), o null. */
-export function leerClaimsToken(token: string | null): Record<string, any> | null {
-  try {
-    const payload = token?.split(".")[1];
-    if (!payload) return null;
-    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(decodeURIComponent(escape(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")))));
-  } catch {
-    return null;
-  }
-}
-
 /** Si la sesión actual es de soporte (superadmin dentro de un club) devuelve el club y quién entró; si no, null. */
 export function datosSoporte(): { club: string; por: string } | null {
-  const c = leerClaimsToken(getStoredToken());
-  return c?.soporte === true ? { club: String(c.soporteClub ?? ""), por: String(c.soportePor ?? "") } : null;
+  const d = leerSesion();
+  return d?.soporte === true ? { club: String(d.club ?? ""), por: String(d.por ?? "") } : null;
 }
 
 async function renovarSesionSiHaceFalta(): Promise<void> {
-  const token = getStoredToken();
-  if (!token) return;
+  const sesion = leerSesion();
+  if (!sesion) return;
   // La sesión de soporte dura 1 h y el back no la renueva.
-  if (leerClaimsToken(token)?.soporte === true) return;
-  const exp = expiracionDelToken(token);
-  if (exp === null) return;
+  if (sesion.soporte === true) return;
+  const exp = sesion.exp;
   const queda = exp - Date.now();
   if (queda <= 0 || queda > RENOVAR_CUANDO_QUEDA_MENOS_DE_MS) return;
   if (!renovacionEnCurso) {
     renovacionEnCurso = axios
-      .post(`${API_URL}/api/refresh-token`, null, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 })
+      .post(`${API_URL}/api/refresh-token`, null, { withCredentials: true, timeout: 10000 })
       .then((resp) => {
-        const nuevo = resp.data?.token;
-        // Otra pestaña pudo renovar antes: solo se guarda si el token guardado sigue siendo el que se renovó.
-        if (typeof nuevo === "string" && getStoredToken() === token) {
-          setAuthToken(nuevo);
+        const nuevo = resp.data?.expiraEn;
+        // Otra pestaña pudo renovar antes: solo se guarda si la sesión guardada sigue siendo la que se renovó.
+        if (typeof nuevo === "number" && leerSesion()?.exp === exp) {
+          iniciarSesion({ ...sesion, exp: nuevo });
         }
       })
       .catch(() => {
@@ -104,17 +106,6 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   const url = typeof config.url === "string" ? config.url : "";
   if (typeof window !== "undefined" && !RUTAS_SIN_RENOVAR.some((r) => url.includes(r))) {
     await renovarSesionSiHaceFalta();
-  }
-  if (typeof window !== "undefined") {
-    const token = getStoredToken();
-    if (token) {
-      if (!config.headers) {
-        config.headers = {} as AxiosRequestHeaders;
-      }
-      if (typeof config.headers === "object") {
-        (config.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
-      }
-    }
   }
   return config;
 });
@@ -155,8 +146,7 @@ api.interceptors.response.use(
       const esEndpointAuth = AUTH_URLS_SIN_LOGOUT.some((u) => url.includes(u));
 
       if (!esEndpointAuth) {
-        window.localStorage.removeItem(TOKEN_KEY);
-        setAuthorizationHeader(null);
+        limpiarSesionLocal();
         if (!window.location.pathname.startsWith("/login")) {
           window.location.href = "/login";
         }
@@ -177,39 +167,16 @@ export const getErrorMessage = (error: any, fallback = "Ocurrió un error inespe
   return fallback;
 };
 
-export const setAuthToken = (token: string | null) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  if (token) {
-    window.localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    window.localStorage.removeItem(TOKEN_KEY);
-  }
-
-  setAuthorizationHeader(token);
-};
-
-export const getAuthToken = () => getStoredToken();
-
-export const clearAuthToken = () => setAuthToken(null);
-
 export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) {
   const url = typeof input === "string" && !input.startsWith("http")
     ? `${API_URL}${input.startsWith("/") ? "" : "/"}${input}`
     : input;
 
-  const token = getAuthToken();
   const headers = new Headers(init.headers ?? {});
-
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
 
   if (!headers.has("Content-Type") && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
 
-  return fetch(url, { ...init, headers });
+  return fetch(url, { ...init, headers, credentials: "include" });
 }
