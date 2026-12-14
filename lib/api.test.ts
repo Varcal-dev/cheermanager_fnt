@@ -159,8 +159,17 @@ describe("interceptores de la API", () => {
     // jsdom no navega: avisa con "Not implemented: navigation" al asignar window.location.href. Eso es justo lo que
     // indica que la aplicación mandó al usuario a /login.
     const navegaciones = () => {
-      const espia = vi.spyOn(console, "error").mockImplementation(() => {});
-      return () => espia.mock.calls.filter((c) => String(c[0]).includes("Not implemented: navigation")).length;
+      // jsdom (con vitest 5) ya no avisa por consola: se sustituye window.location por un objeto que cuenta las
+      // asignaciones a href.
+      let n = 0;
+      const real = window.location;
+      const falsa = {};
+      for (const k of ["pathname", "search", "origin"] as const) {
+        Object.defineProperty(falsa, k, { get: () => real[k] });
+      }
+      Object.defineProperty(falsa, "href", { get: () => real.href, set: () => { n += 1; } });
+      vi.stubGlobal("location", falsa);
+      return () => n;
     };
 
     it("en un endpoint normal limpia la sesión y manda a /login", async () => {
@@ -202,8 +211,17 @@ describe("interceptores de la API", () => {
       };
     };
     const navegaciones = () => {
-      const espia = vi.spyOn(console, "error").mockImplementation(() => {});
-      return () => espia.mock.calls.filter((c) => String(c[0]).includes("Not implemented: navigation")).length;
+      // jsdom (con vitest 5) ya no avisa por consola: se sustituye window.location por un objeto que cuenta las
+      // asignaciones a href.
+      let n = 0;
+      const real = window.location;
+      const falsa = {};
+      for (const k of ["pathname", "search", "origin"] as const) {
+        Object.defineProperty(falsa, k, { get: () => real[k] });
+      }
+      Object.defineProperty(falsa, "href", { get: () => real.href, set: () => { n += 1; } });
+      vi.stubGlobal("location", falsa);
+      return () => n;
     };
 
     async function pedir(pantalla: string, data: unknown) {
