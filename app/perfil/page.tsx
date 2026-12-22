@@ -48,6 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { fechaDiaALocal } from "@/app/lib/formato";
 
 const generos = [
   { id: 1, nombre: "Masculino" },
@@ -118,7 +119,7 @@ function PerfilContent() {
         });
         setDate(
           data.personaId && data.fechaNacimiento
-            ? new Date(data.fechaNacimiento)
+            ? fechaDiaALocal(data.fechaNacimiento)
             : undefined
         );
       } catch (err) {

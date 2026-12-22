@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { ResumenInicio } from "@/app/lib/dashboard";
 import { formatCOP } from "@/app/lib/facturas-pagos";
 import { AlertItem, Cargando, SinDatos } from "./comunes";
+import { fechaDia } from "@/app/lib/formato";
 
 interface Props {
   resumen: ResumenInicio | null;
@@ -98,7 +99,7 @@ export default function TabGeneral({ resumen, cargando, inscripcionesSinGrupo }:
               <div className="flex-1 space-y-1">
                 <p className="text-sm font-medium leading-none">{resumen.proximoEvento.nombre}</p>
                 <p className="text-sm text-muted-foreground">
-                  {new Date(resumen.proximoEvento.fecha).toLocaleDateString()}
+                  {fechaDia(resumen.proximoEvento.fecha)}
                 </p>
                 <p className="text-xs text-muted-foreground">{resumen.proximoEvento.diasRestantes} días restantes</p>
               </div>

@@ -5,6 +5,7 @@ import { Award } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ResumenEventos } from "@/app/lib/dashboard";
 import { type CargaPerezosa, Cargando, SinDatos } from "./comunes";
+import { fechaDia } from "@/app/lib/formato";
 
 /** Pestaña Eventos — /api/dashboard/eventos */
 export default function TabEventos({ estado }: { estado: CargaPerezosa<ResumenEventos> }) {
@@ -30,7 +31,7 @@ export default function TabEventos({ estado }: { estado: CargaPerezosa<ResumenEv
                   <div className="flex-1">
                     <p className="text-sm font-medium leading-none">{e.nombre}</p>
                     <p className="text-sm text-muted-foreground">
-                      {new Date(e.fecha).toLocaleDateString()} · {e.gruposInscritos} grupos inscritos
+                      {fechaDia(e.fecha)} · {e.gruposInscritos} grupos inscritos
                     </p>
                   </div>
                 </div>

@@ -58,6 +58,7 @@ import {
 } from "@/app/lib/facturas-pagos";
 import MatriculaWizard from "@/app/components/matricula/MatriculaWizard";
 import EditarInscripcionModal from "@/app/components/matricula/EditarInscripcionModal";
+import { fechaDia } from "@/app/lib/formato";
 
 interface DeportistaDisponible {
   deportista_id: number;
@@ -539,9 +540,7 @@ export default function InscripcionesPantalla({ embebido = false }: { embebido?:
                             </div>
                           </TableCell>
                           <TableCell>
-                            {new Date(
-                              inscripcion.fecha_inscripcion,
-                            ).toLocaleDateString()}
+                            {fechaDia(inscripcion.fecha_inscripcion)}
                           </TableCell>
                           <TableCell>
                             {inscripcion.grupo_asignado ? (

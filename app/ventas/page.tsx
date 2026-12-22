@@ -47,7 +47,7 @@ import AnularDialog from "@/app/components/Forms/AnularDialog";
 import { esc } from "@/app/lib/html";
 import { TIPOS_DOCUMENTO } from "@/app/deportistas/types";
 import React from "react";
-import { hoyBogota, primerDiaMesBogota } from "@/app/lib/formato";
+import { hoyBogota, primerDiaMesBogota, fechaDia } from "@/app/lib/formato";
 
 interface Venta {
   id: number;
@@ -253,7 +253,7 @@ export default function VentasPage() {
           <h1>${esc(clubNombre || "CheerManager")}</h1>
           <div class="sub">${referencia}</div>
 
-          <div class="linea"><span>Fecha</span><span>${new Date(venta.fecha).toLocaleDateString()}</span></div>
+          <div class="linea"><span>Fecha</span><span>${fechaDia(venta.fecha)}</span></div>
           <div class="linea"><span>Comprador</span><span>${esc(venta.nombreComprador)}</span></div>
           ${venta.documentoComprador ? `<div class="linea"><span>Documento</span><span>${esc(venta.documentoComprador)}</span></div>` : ""}
           <div class="linea"><span>Método de pago</span><span>${esc(venta.metodoPago)}</span></div>
@@ -530,7 +530,7 @@ export default function VentasPage() {
                               </Button>
                             </TableCell>
                             <TableCell>
-                              {new Date(venta.fecha).toLocaleDateString()}
+                              {fechaDia(venta.fecha)}
                             </TableCell>
                             <TableCell className="font-medium">
                               {venta.nombreComprador}

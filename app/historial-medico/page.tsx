@@ -60,7 +60,7 @@ import {
   crearHistorialMedico,
   type RegistroHistorialMedicoGlobal,
 } from "@/lib/deportistas-historiales";
-import { hoyBogota } from "@/app/lib/formato";
+import { hoyBogota, fechaDia } from "@/app/lib/formato";
 
 const TIPOS_SUGERIDOS = ["Lesión", "Condición Crónica", "Alergia", "Enfermedad", "Otro"];
 const GRAVEDADES_SUGERIDAS = ["Leve", "Moderada", "Grave"];
@@ -418,7 +418,7 @@ export default function HistorialMedicoPage() {
                           </TableCell>
                           <TableCell>{registro.tipoRegistro || "—"}</TableCell>
                           <TableCell>
-                            {new Date(registro.fechaRegistro).toLocaleDateString()}
+                            {fechaDia(registro.fechaRegistro)}
                           </TableCell>
                           <TableCell className="max-w-[280px] truncate">
                             {registro.descripcion}
@@ -571,7 +571,7 @@ export default function HistorialMedicoPage() {
                   </div>
                   <div>
                     <h3 className="font-display font-semibold text-sm">Fecha</h3>
-                    <p>{new Date(registroSeleccionado.fechaRegistro).toLocaleDateString()}</p>
+                    <p>{fechaDia(registroSeleccionado.fechaRegistro)}</p>
                   </div>
                   <div>
                     <h3 className="font-display font-semibold text-sm">Gravedad</h3>

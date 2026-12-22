@@ -38,6 +38,29 @@ export function fechaDia(iso: string | null | undefined): string {
   return `${m[3]}/${m[2]}/${m[1]}`;
 }
 
+/**
+ * Edad en años cumplidos a `hoy` (por defecto, hoy en Bogotá) para una fecha de nacimiento "yyyy-MM-dd".
+ * Se calcula con los números del texto, sin Date: `new Date("2010-05-20")` es UTC y en Colombia da el día anterior.
+ * Devuelve null si la fecha falta o no es válida.
+ */
+export function edadEn(nacimiento: string | null | undefined, hoy: string = hoyBogota()): number | null {
+  const n = /^(\d{4})-(\d{2})-(\d{2})/.exec(nacimiento ?? "");
+  const h = /^(\d{4})-(\d{2})-(\d{2})/.exec(hoy);
+  if (!n || !h) return null;
+  let edad = Number(h[1]) - Number(n[1]);
+  if (Number(h[2]) < Number(n[2]) || (Number(h[2]) === Number(n[2]) && Number(h[3]) < Number(n[3]))) edad--;
+  return edad;
+}
+
+/**
+ * "yyyy-MM-dd" como Date a medianoche LOCAL, para los selectores de fecha (react-day-picker). Con
+ * `new Date("2026-03-05")` (UTC) el selector mostraba el 4 y, al guardar, la fecha se corría un día en cada edición.
+ */
+export function fechaDiaALocal(iso: string | null | undefined): Date | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : undefined;
+}
+
 /** Muestra un instante (con hora) en hora de Bogotá, "dd/MM/yyyy h:mm a. m.". Devuelve "—" si no es válido. */
 export function fechaHora(iso: string | null | undefined): string {
   if (!iso) return "—";

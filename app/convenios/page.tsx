@@ -29,6 +29,7 @@ import { ModalCrearConvenio } from "../components/Forms/CrearConvenio";
 import { ModalEditarConvenio } from "../components/Forms/EditarConvenio";
 import { ModalEliminarConvenio } from "../components/Forms/EliminarConvenio";
 import { api } from "@/lib/api";
+import { fechaDia } from "@/app/lib/formato";
 
 interface Descuento {
   id: number;
@@ -138,8 +139,8 @@ export default function DescuentosPage() {
                         <TableCell>{convenio.descuento.nombre}</TableCell>
                         <TableCell>{convenio.descuento.porcentaje}%</TableCell>
                         <TableCell>
-                          {new Date(convenio.fechaInicio).toLocaleDateString()}{" "}
-                          - {new Date(convenio.fechaFin).toLocaleDateString()}
+                          {fechaDia(convenio.fechaInicio)}{" "}
+                          - {fechaDia(convenio.fechaFin)}
                         </TableCell>
                         <TableCell>
                           {convenio.deportistas_beneficiados ?? "-"}

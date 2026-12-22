@@ -27,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { fechaDia } from "@/app/lib/formato";
 
 // Temporadas del club. Solo una puede estar activa; las inscripciones nuevas quedan en la activa.
 
@@ -40,7 +41,7 @@ interface Temporada {
 
 const VACIA = { nombre: "", fechaInicio: "", fechaFin: "" };
 
-const fmt = (d: string) => (d ? new Date(d + "T00:00:00").toLocaleDateString("es-CO") : "—");
+const fmt = (d: string) => fechaDia(d);
 
 export default function TemporadasPage() {
   const { permissions } = useUser();

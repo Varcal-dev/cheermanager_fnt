@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { anioActualBogota, fechaDia, fechaHora, formatCOP, hoyBogota, mesActualBogota, primerDiaMesBogota } from "./formato";
+import { anioActualBogota, edadEn, fechaDia, fechaDiaALocal, fechaHora, formatCOP, hoyBogota, mesActualBogota, primerDiaMesBogota } from "./formato";
 
 // 2026-12-21 02:30 UTC = 20 dic 21:30 en Bogotá: en UTC ya es "mañana", en Colombia todavía es hoy.
 const NOCHE_EN_BOGOTA = new Date("2026-12-21T02:30:00Z");
@@ -56,5 +56,30 @@ describe("formatCOP", () => {
   it("NaN no se muestra como $0", () => {
     expect(formatCOP(NaN)).toBe("—");
     expect(formatCOP(null)).toBe("—");
+  });
+});
+
+describe("edadEn", () => {
+  it("cumple años el día exacto, no un día antes ni después", () => {
+    expect(edadEn("2008-12-20", "2026-12-19")).toBe(17);
+    expect(edadEn("2008-12-20", "2026-12-20")).toBe(18);
+    expect(edadEn("2008-12-20", "2027-01-05")).toBe(18);
+  });
+  it("de noche en Colombia usa el día de Bogotá (el que cumple 18 mañana aún es menor)", () => {
+    expect(edadEn("2008-12-21", hoyBogota(NOCHE_EN_BOGOTA))).toBe(17);
+  });
+  it("sin fecha o inválida da null", () => {
+    expect(edadEn(null)).toBeNull();
+    expect(edadEn("x")).toBeNull();
+  });
+});
+
+describe("fechaDiaALocal", () => {
+  it("conserva el mismo día en el calendario local", () => {
+    const d = fechaDiaALocal("2026-03-05")!;
+    expect([d.getFullYear(), d.getMonth() + 1, d.getDate()]).toEqual([2026, 3, 5]);
+  });
+  it("vacío da undefined", () => {
+    expect(fechaDiaALocal(undefined)).toBeUndefined();
   });
 });

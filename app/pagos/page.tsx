@@ -55,7 +55,7 @@ import {
   obtenerResumenPagos,
   quitarConciliacion,
 } from "@/app/lib/facturas-pagos";
-import { mesActualBogota } from "@/app/lib/formato";
+import { mesActualBogota, fechaDia } from "@/app/lib/formato";
 
 // Filas por página del historial de pagos (el servidor admite hasta 100).
 const TAMANO_PAGINA = 20;
@@ -469,7 +469,7 @@ export default function PagosPage() {
                   getKey={(p) => p.id}
                   columnas={[
                     { clave: "fac", titulo: "Factura", movil: "titulo", celda: (p) => <span className="font-medium">{p.numeroFactura}</span> },
-                    { clave: "fec", titulo: "Fecha", movil: "titulo", celda: (p) => new Date(p.fecha).toLocaleDateString() },
+                    { clave: "fec", titulo: "Fecha", movil: "titulo", celda: (p) => fechaDia(p.fecha) },
                     { clave: "mon", titulo: "Monto", movil: "destacado", celda: (p) => <span className="font-figures">{formatCOP(p.monto)}</span> },
                     { clave: "tip", titulo: "Tipo", celda: (p) => p.tipoPago },
                     { clave: "met", titulo: "Método", celda: (p) => p.metodoPago },

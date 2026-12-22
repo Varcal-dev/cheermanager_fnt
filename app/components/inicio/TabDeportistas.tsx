@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ResumenPersonas } from "@/app/lib/dashboard";
 import { type CargaPerezosa, KpiCard, MiniPieChart, PestanaResumen, SinDatos } from "./comunes";
+import { fechaDia } from "@/app/lib/formato";
 
 /** Pestaña Deportistas — /api/dashboard/personas */
 export default function TabDeportistas({ estado }: { estado: CargaPerezosa<ResumenPersonas> }) {
@@ -124,7 +125,7 @@ export default function TabDeportistas({ estado }: { estado: CargaPerezosa<Resum
                       <div>
                         <p className="font-medium">{m.nombreCompleto}</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(m.fechaCambio).toLocaleDateString()}
+                          {fechaDia(m.fechaCambio)}
                           {m.motivo ? ` · ${m.motivo}` : ""}
                         </p>
                       </div>

@@ -1,3 +1,4 @@
+import { fechaDia } from "@/app/lib/formato";
 // Tipos compartidos por la pantalla de Entrenadores y sus componentes.
 
 export interface Persona {
@@ -49,7 +50,5 @@ export interface HorarioEntrenador {
 
 /** Fecha legible, o "—" si falta o no es válida (antes salía "Invalid Date"). */
 export function fechaLegible(iso?: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
+  return fechaDia(iso);
 }

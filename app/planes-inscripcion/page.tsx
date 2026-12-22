@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { PlanPagoModal, type PlanPago } from "../components/Forms/PlanPagoModal";
 import { EliminarPlanPagoModal } from "../components/Forms/EliminarPlanPagoModal";
+import { fechaDia } from "@/app/lib/formato";
 
 export default function PlanesInscripcionPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -134,9 +135,9 @@ export default function PlanesInscripcionPage() {
                     }).format(plan.valorMensual)}
                   </TableCell>
                   <TableCell>
-                    {new Date(plan.fechaVigenciaInicio).toLocaleDateString()}
+                    {fechaDia(plan.fechaVigenciaInicio)}
                     {plan.fechaVigenciaFin
-                      ? ` - ${new Date(plan.fechaVigenciaFin).toLocaleDateString()}`
+                      ? ` - ${fechaDia(plan.fechaVigenciaFin)}`
                       : " - Indefinida"}
                   </TableCell>
                   <TableCell>{plan.deportistasInscritos ?? 0}</TableCell>

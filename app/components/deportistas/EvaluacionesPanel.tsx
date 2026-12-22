@@ -30,7 +30,7 @@ import {
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
-import { hoyBogota } from "@/app/lib/formato";
+import { hoyBogota, fechaDia } from "@/app/lib/formato";
 
 interface CriterioEvaluacion {
   id: number;
@@ -172,7 +172,7 @@ export default function EvaluacionesPanel({
               .map((evaluacion) => (
                 <TableRow key={evaluacion.id}>
                   <TableCell>
-                    {new Date(evaluacion.fecha).toLocaleDateString()}
+                    {fechaDia(evaluacion.fecha)}
                   </TableCell>
                   <TableCell><NombreCriterio nombre={evaluacion.nombreCriterio} /></TableCell>
                   <TableCell>{evaluacion.categoria}</TableCell>
