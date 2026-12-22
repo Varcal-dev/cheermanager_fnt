@@ -47,6 +47,7 @@ import AnularDialog from "@/app/components/Forms/AnularDialog";
 import { esc } from "@/app/lib/html";
 import { TIPOS_DOCUMENTO } from "@/app/deportistas/types";
 import React from "react";
+import { hoyBogota, primerDiaMesBogota } from "@/app/lib/formato";
 
 interface Venta {
   id: number;
@@ -98,12 +99,11 @@ interface ItemCarrito {
 }
 
 function primerDiaDelMes() {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  return primerDiaMesBogota();
 }
 
 function hoy() {
-  return new Date().toISOString().slice(0, 10);
+  return hoyBogota();
 }
 
 const COMPRADOR_INTERNO = "interno";

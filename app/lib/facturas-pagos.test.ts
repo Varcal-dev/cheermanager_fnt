@@ -175,3 +175,20 @@ describe("registrarPago (F-1)", () => {
     expect(post).toHaveBeenCalledWith("/api/pagos", base);
   });
 });
+
+// F3: la mora se calculaba con la fecha de UTC; de 7 pm a medianoche (hora de Colombia) la factura "vencía un día antes".
+describe("mora a la hora de Colombia", () => {
+  const sinServidor = (venc: string) => factura({ fechaVencimiento: venc, total: 100_000 } as Partial<Factura>);
+
+  it("el día del vencimiento, a las 9:30 pm de Colombia, la factura aún no está en mora", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-21T02:30:00Z")); // 20 dic 21:30 en Bogotá (21 dic en UTC)
+    expect(calcularUnaFacturaConSaldo(sinServidor("2026-12-20"), []).estadoCuenta).not.toBe("En mora");
+  });
+
+  it("un día después del vencimiento sí está en mora", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-21T02:30:00Z"));
+    expect(calcularUnaFacturaConSaldo(sinServidor("2026-12-19"), []).estadoCuenta).toBe("En mora");
+  });
+});

@@ -31,6 +31,7 @@ import {
 import { Target, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
+import { hoyBogota } from "@/app/lib/formato";
 
 interface EstadoObjetivo {
   id: number;
@@ -123,7 +124,7 @@ export default function ObjetivosPanel({
         nombre: form.nombre,
         descripcion: form.descripcion,
         fechaCreacion:
-          objetivoEnEdicion?.fechaCreacion ?? new Date().toISOString().slice(0, 10),
+          objetivoEnEdicion?.fechaCreacion ?? hoyBogota(),
         estadoObjetivoId: form.estadoObjetivoId ? Number(form.estadoObjetivoId) : null,
       };
 

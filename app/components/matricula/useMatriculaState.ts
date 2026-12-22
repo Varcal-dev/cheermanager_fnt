@@ -9,6 +9,7 @@ import {
     ESTADO_INICIAL,
     PasoMatricula,
 } from "@/app/lib/matricula";
+import { hoyBogota } from "@/app/lib/formato";
 
 export function useMatriculaState(estadoInicial: EstadoMatricula = ESTADO_INICIAL) {
     const [estado, setEstado] = useState<EstadoMatricula>(estadoInicial);
@@ -36,7 +37,7 @@ export function useMatriculaState(estadoInicial: EstadoMatricula = ESTADO_INICIA
     }) => {
         if (!estado.deportista) return;
         setGuardando(true);
-        const hoy = new Date().toISOString().slice(0, 10);
+        const hoy = hoyBogota();
         try {
             let inscripcionId = estado.inscripcionId;
             let facturaId = estado.facturaId;

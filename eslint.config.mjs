@@ -21,6 +21,15 @@ const config = [
       "react-hooks/immutability": "off",
       "react-hooks/purity": "off",
       "@next/next/no-location-assign-relative-destination": "off",
+      // toISOString() es la fecha en UTC: de 7 pm a medianoche en Colombia ya es "mañana". Usar hoyBogota() de app/lib/formato.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.object.callee.property.name='toISOString'][callee.property.name=/^(slice|split|substring|substr)$/]",
+          message: "toISOString().slice/split da la fecha en UTC (de noche, el día siguiente). Usa hoyBogota() o mesActualBogota() de @/app/lib/formato.",
+        },
+      ],
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },

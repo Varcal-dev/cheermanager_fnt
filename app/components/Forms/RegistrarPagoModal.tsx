@@ -32,6 +32,7 @@ import {
   registrarPago,
   nuevaClaveIdempotencia,
 } from "@/app/lib/facturas-pagos";
+import { hoyBogota } from "@/app/lib/formato";
 
 // El tipo de pago sale del motivo por el que se generó la factura (concepto). Los nombres de
 // tipos_pago son un catálogo ("Mensualidad", "Inscripción", "Uniforme", "Evento/Competencia",
@@ -88,7 +89,7 @@ export default function RegistrarPagoModal({
   const [tipoPagoId, setTipoPagoId] = useState<string>("");
   const [metodoPagoId, setMetodoPagoId] = useState<string>("");
   const [fecha, setFecha] = useState(() =>
-    new Date().toISOString().slice(0, 10),
+    hoyBogota(),
   );
   const [monto, setMonto] = useState<string>("");
   const [estado, setEstado] = useState<EstadoPago>("Pagado");
@@ -116,7 +117,7 @@ export default function RegistrarPagoModal({
     setCargandoCatalogos(true);
     setTipoPagoId("");
     setMetodoPagoId("");
-    setFecha(new Date().toISOString().slice(0, 10));
+    setFecha(hoyBogota());
     setEstado("Pagado");
 
     if (facturaPreseleccionada) {

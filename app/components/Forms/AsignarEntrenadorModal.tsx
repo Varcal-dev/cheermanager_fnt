@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { hoyBogota } from "@/app/lib/formato";
 
 // Shape real de lo que devuelve GET /api/entrenadores: la entidad JPA
 // Entrenador (id, persona anidada, especializacion...), no un DTO plano.
@@ -57,7 +58,7 @@ export function ModalAsignarEntrenador({
   const [entrenadorSeleccionado, setEntrenadorSeleccionado] = useState("");
   const [rol, setRol] = useState(ROLES_ENTRENADOR[0]);
   const [fechaInicio, setFechaInicio] = useState(
-    () => new Date().toISOString().split("T")[0],
+    () => hoyBogota(),
   );
   const [guardando, setGuardando] = useState(false);
 
@@ -76,7 +77,7 @@ export function ModalAsignarEntrenador({
   const resetForm = () => {
     setEntrenadorSeleccionado("");
     setRol(ROLES_ENTRENADOR[0]);
-    setFechaInicio(new Date().toISOString().split("T")[0]);
+    setFechaInicio(hoyBogota());
   };
 
   const handleAsignar = async () => {

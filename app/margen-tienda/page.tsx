@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { obtenerMargenTienda, type InformeMargenTienda } from "@/app/lib/margen-tienda";
+import { hoyBogota, primerDiaMesBogota } from "@/app/lib/formato";
 
 // Margen de la tienda por producto y valor del inventario. Permiso: ver_costos_margen.
 // Cada venta lleva congelado el costo de la unidad al venderse; lo vendido antes de registrar costos sale «sin costo» y no entra al margen.
@@ -19,11 +20,10 @@ const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("es-
 const colorMargen = (v: number) => (v < 0 ? "text-red-600" : "");
 
 function inicioDeMes() {
-  const h = new Date();
-  return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-01`;
+  return primerDiaMesBogota();
 }
 function hoyISO() {
-  return new Date().toISOString().slice(0, 10);
+  return hoyBogota();
 }
 
 function Contenido() {

@@ -27,6 +27,7 @@ import {
   crearFacturaManual,
   mensajeError,
 } from "@/app/lib/facturas-pagos";
+import { hoyBogota } from "@/app/lib/formato";
 
 interface PersonaResumen {
   id: number;
@@ -47,7 +48,7 @@ const CONCEPTOS: { value: FacturaManualPayload["concepto"]; label: string }[] = 
   { value: "OTRO", label: "Otro" },
 ];
 
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => hoyBogota();
 
 // Cobro manual fuera de la mensualidad: uniforme, competencia, evento u otro.
 // Las facturas de inscripción y mensualidad las genera el sistema.

@@ -60,6 +60,7 @@ import {
   crearHistorialMedico,
   type RegistroHistorialMedicoGlobal,
 } from "@/lib/deportistas-historiales";
+import { hoyBogota } from "@/app/lib/formato";
 
 const TIPOS_SUGERIDOS = ["Lesión", "Condición Crónica", "Alergia", "Enfermedad", "Otro"];
 const GRAVEDADES_SUGERIDAS = ["Leve", "Moderada", "Grave"];
@@ -92,7 +93,7 @@ interface FormHistorial {
 const FORM_VACIO: FormHistorial = {
   deportistaId: "",
   descripcion: "",
-  fechaRegistro: new Date().toISOString().slice(0, 10),
+  fechaRegistro: hoyBogota(),
   tipoRegistro: "",
   gravedad: "",
   medicoTratante: "",
