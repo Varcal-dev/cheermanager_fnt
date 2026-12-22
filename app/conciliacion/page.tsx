@@ -1,5 +1,6 @@
 "use client";
 
+import { useGuardar } from "@/app/components/use-guardar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -165,15 +166,19 @@ function Contenido() {
     }
   }
 
+  const { guardando: guardandoReferencia, ejecutar: ejecutarReferencia } = useGuardar();
+
   async function guardarReferencia() {
     if (!editando) return;
-    try {
-      await api.patch(`/api/conciliacion/pagos/${editando.id}/referencia`, { referencia: editando.valor });
-      setEditando(null);
-      await cargar();
-    } catch (e) {
-      toast.error(getErrorMessage(e, "No se pudo guardar la referencia"));
-    }
+    await ejecutarReferencia(async () => {
+      try {
+        await api.patch(`/api/conciliacion/pagos/${editando.id}/referencia`, { referencia: editando.valor });
+        setEditando(null);
+        await cargar();
+      } catch (e) {
+        toast.error(getErrorMessage(e, "No se pudo guardar la referencia"));
+      }
+    });
   }
 
   async function analizar() {
@@ -484,7 +489,7 @@ function Contenido() {
                             }}
                             autoFocus
                           />
-                          <Button size="sm" onClick={guardarReferencia}>
+                          <Button size="sm" onClick={guardarReferencia} disabled={guardandoReferencia}>
                             Guardar
                           </Button>
                         </div>

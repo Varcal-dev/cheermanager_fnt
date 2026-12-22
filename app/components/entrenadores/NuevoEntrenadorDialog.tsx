@@ -1,5 +1,6 @@
 "use client";
 
+import { useGuardar } from "@/app/components/use-guardar";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,9 @@ export default function NuevoEntrenadorDialog({ open, onOpenChange, generos, est
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const guardar = async () => {
+  const { guardando, ejecutar } = useGuardar();
+
+  const guardar = () => ejecutar(async () => {
     if (!form.nombre.trim() || !form.apellidos.trim() || !form.rolId || !form.generoId || !form.estadoId) {
       toast.error("Completa rol, nombre, apellidos, género y estado.");
       return;
@@ -74,7 +77,7 @@ export default function NuevoEntrenadorDialog({ open, onOpenChange, generos, est
       console.error("Error guardando entrenador:", error);
       toast.error(getErrorMessage(error, "Error guardando entrenador"));
     }
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -174,7 +177,7 @@ export default function NuevoEntrenadorDialog({ open, onOpenChange, generos, est
         </div>
 
         <div className="flex justify-end">
-          <Button onClick={guardar}>Guardar</Button>
+          <Button onClick={guardar} disabled={guardando}>Guardar</Button>
         </div>
       </DialogContent>
     </Dialog>
