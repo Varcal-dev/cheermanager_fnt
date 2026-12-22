@@ -1,5 +1,6 @@
 "use client";
 
+import { useGuardar } from "@/app/components/use-guardar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, CameraOff, CheckCircle2, Loader2, LogIn, LogOut, Printer, ScanLine, Trash2, XCircle } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -187,16 +188,20 @@ function Registro({ entrenadores }: { entrenadores: EntrenadorBasico[] }) {
   }, [desde, hasta, ent, valido, puedeVer]);
   useEffect(cargar, [cargar]);
 
+  const { guardando: guardandoManual, ejecutar: ejecutarManual } = useGuardar();
+
   async function guardarManual() {
     if (!manual.entrenadorId || !manual.fecha || !manual.entrada) return toast.error("Elige entrenador, fecha y hora de entrada");
-    try {
-      await guardarManualPersonal({ entrenadorId: Number(manual.entrenadorId), fecha: manual.fecha, horaEntrada: manual.entrada, horaSalida: manual.salida || null });
-      toast.success("Registro guardado");
-      setManual((m) => ({ ...m, abierto: false }));
-      cargar();
-    } catch (e) {
-      toast.error(getErrorMessage(e, "No se pudo guardar"));
-    }
+    await ejecutarManual(async () => {
+      try {
+        await guardarManualPersonal({ entrenadorId: Number(manual.entrenadorId), fecha: manual.fecha, horaEntrada: manual.entrada, horaSalida: manual.salida || null });
+        toast.success("Registro guardado");
+        setManual((m) => ({ ...m, abierto: false }));
+        cargar();
+      } catch (e) {
+        toast.error(getErrorMessage(e, "No se pudo guardar"));
+      }
+    });
   }
   async function borrar(f: FilaAsistenciaPersonal) {
     if (!confirm(`¿Eliminar el registro de ${f.nombre} del ${f.fecha}?`)) return;
@@ -286,7 +291,7 @@ function Registro({ entrenadores }: { entrenadores: EntrenadorBasico[] }) {
             <div className="space-y-1.5"><Label>Salida (opcional)</Label><Input type="time" value={manual.salida} onChange={(e) => setManual((m) => ({ ...m, salida: e.target.value }))} /></div>
           </div>
           <p className="text-xs text-muted-foreground">Si ese entrenador ya tiene registro ese día, se corrige.</p>
-          <DialogFooter><Button variant="outline" onClick={() => setManual((m) => ({ ...m, abierto: false }))}>Cancelar</Button><Button onClick={guardarManual}>Guardar</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setManual((m) => ({ ...m, abierto: false }))}>Cancelar</Button><Button onClick={guardarManual} disabled={guardandoManual}>Guardar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

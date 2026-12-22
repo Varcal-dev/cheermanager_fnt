@@ -1,5 +1,6 @@
 "use client";
 
+import { useGuardar } from "@/app/components/use-guardar";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -136,6 +137,8 @@ export default function NivelesPantalla() {
     setModalAbierto(true);
   };
 
+  const { guardando, ejecutar } = useGuardar();
+
   const handleSubmit = () => {
     if (!categoriaId || !nombre) return;
 
@@ -144,7 +147,7 @@ export default function NivelesPantalla() {
       categoriaId: parseInt(categoriaId),
     };
 
-    api
+    void ejecutar(() => api
       .post(`/api/niveles`, payload)
       .then(() => {
         toast(`El nivel ${nombre} fue creado correctamente.`);
@@ -159,7 +162,7 @@ export default function NivelesPantalla() {
       .catch((err) => {
         console.error("Error Creando el nivel:", err);
         toast("No se pudo crear el nivel. Intenta nuevamente.");
-      });
+      }));
   };
 
   const [dialogAbierto, setDialogAbierto] = useState(false);
@@ -408,7 +411,7 @@ export default function NivelesPantalla() {
             </div>
 
             <DialogFooter>
-              <Button onClick={handleSubmit}>Crear</Button>
+              <Button onClick={handleSubmit} disabled={guardando}>Crear</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

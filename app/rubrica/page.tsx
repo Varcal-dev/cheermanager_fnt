@@ -1,5 +1,6 @@
 "use client";
 
+import { useGuardar } from "@/app/components/use-guardar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -92,15 +93,19 @@ function Contenido() {
     return Array.from(m.entries());
   }, [escalones]);
 
+  const { guardando, ejecutar } = useGuardar();
+
   async function guardar(accion: () => Promise<unknown>, ok: string, cerrar: () => void, despues: () => Promise<void>) {
-    try {
-      await accion();
-      toast.success(ok);
-      cerrar();
-      await despues();
-    } catch (e) {
-      toast.error(getErrorMessage(e, "No se pudo guardar"));
-    }
+    await ejecutar(async () => {
+      try {
+        await accion();
+        toast.success(ok);
+        cerrar();
+        await despues();
+      } catch (e) {
+        toast.error(getErrorMessage(e, "No se pudo guardar"));
+      }
+    });
   }
 
   async function borrar(url: string, pregunta: string, despues: () => Promise<void>) {
@@ -309,7 +314,7 @@ function Contenido() {
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={dNivel.activo ?? true} onChange={(e) => setDNivel({ ...dNivel, activo: e.target.checked })} />Activo (aparece al evaluar)</label>
             </div>
           )}
-          <DialogFooter><Button variant="outline" onClick={() => setDNivel(null)}>Cancelar</Button><Button onClick={guardarNivel} disabled={!dNivel?.nombre?.trim() || !dNivel?.modalidad?.trim()}>Guardar</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setDNivel(null)}>Cancelar</Button><Button onClick={guardarNivel} disabled={guardando || !dNivel?.nombre?.trim() || !dNivel?.modalidad?.trim()}>Guardar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -328,7 +333,7 @@ function Contenido() {
               ))}
             </div>
           )}
-          <DialogFooter><Button variant="outline" onClick={() => setDCantidad(null)}>Cancelar</Button><Button onClick={guardarCantidad}>Guardar</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setDCantidad(null)}>Cancelar</Button><Button onClick={guardarCantidad} disabled={guardando}>Guardar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -353,7 +358,7 @@ function Contenido() {
               <div className="col-span-2"><Label htmlFor="s-desc">Texto de la rúbrica (opcional)</Label><Input id="s-desc" maxLength={500} value={dEscalon.descripcion} onChange={(e) => setDEscalon({ ...dEscalon, descripcion: e.target.value })} /></div>
             </div>
           )}
-          <DialogFooter><Button variant="outline" onClick={() => setDEscalon(null)}>Cancelar</Button><Button onClick={guardarEscalon} disabled={!dEscalon?.subCriterioId || !dEscalon?.orden || dEscalon?.valor === ""}>Guardar</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setDEscalon(null)}>Cancelar</Button><Button onClick={guardarEscalon} disabled={guardando || !dEscalon?.subCriterioId || !dEscalon?.orden || dEscalon?.valor === ""}>Guardar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useGuardar } from "@/app/components/use-guardar";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { Button } from "@/components/ui/button";
@@ -106,12 +107,14 @@ export default function EditarDeportistaDialog({
   const cambiar = (campo: keyof FormEdicion, valor: string | number) =>
     setForm((prev) => ({ ...prev, [campo]: valor }));
 
+  const { guardando, ejecutar } = useGuardar();
+
   const guardar = () => {
     if (!form.nombre.trim() || !form.apellidos.trim() || !form.numeroDocumento.trim() || !form.tipoDocumento) {
       toast.error("Completa nombre, apellidos, tipo y número de documento.");
       return;
     }
-    api
+    void ejecutar(() => api
       .put(`/api/deportistas/${form.id}`, form, { withCredentials: true })
       .then(() => {
         onOpenChange(false);
@@ -129,7 +132,7 @@ export default function EditarDeportistaDialog({
         }
         console.error("Error al actualizar deportista", error);
         toast.error(error?.response?.data?.message || error?.response?.data || "No se pudo actualizar el deportista.");
-      });
+      }));
   };
 
   // Retirar y Reactivar tienen efectos (inscripción, grupo, usuario): se hacen con sus botones de la
@@ -304,7 +307,7 @@ export default function EditarDeportistaDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={guardar} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+          <Button onClick={guardar} disabled={guardando} className="bg-primary hover:bg-primary/90 text-primary-foreground">
             Guardar cambios
           </Button>
         </DialogFooter>
