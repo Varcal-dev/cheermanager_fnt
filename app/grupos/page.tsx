@@ -59,6 +59,7 @@ import { toast } from "react-toastify";
 import AsignarDeportistasModal from "../components/Forms/AsignarDeportistasModal";
 import { ModalAsignarEntrenador } from "../components/Forms/AsignarEntrenadorModal";
 import { api } from "@/lib/api";
+import { edadEn } from "@/app/lib/formato";
 
 interface Grupo {
   id: number;
@@ -264,16 +265,7 @@ export default function GruposPage() {
 
   const calcularEdad = (fechaNacimiento?: string) => {
     if (!fechaNacimiento) return null;
-    const nacimiento = new Date(fechaNacimiento);
-    if (isNaN(nacimiento.getTime())) return null;
-    const hoy = new Date();
-    let edad = hoy.getFullYear() - nacimiento.getFullYear();
-    const cumplioEsteAño =
-      hoy.getMonth() > nacimiento.getMonth() ||
-      (hoy.getMonth() === nacimiento.getMonth() &&
-        hoy.getDate() >= nacimiento.getDate());
-    if (!cumplioEsteAño) edad -= 1;
-    return edad;
+    return edadEn(fechaNacimiento);
   };
 
   const toggleGroupExpand = (groupId: number) => {

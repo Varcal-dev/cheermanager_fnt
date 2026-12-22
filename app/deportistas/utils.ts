@@ -1,13 +1,6 @@
-/** Edad en años cumplidos a partir de la fecha de nacimiento (yyyy-MM-dd). */
+import { edadEn } from "@/app/lib/formato";
+
+/** Edad en años cumplidos a partir de la fecha de nacimiento (yyyy-MM-dd), a la fecha de hoy en Bogotá. */
 export function calcularEdad(fechaNacimiento: string): number {
-  const hoy = new Date();
-  const fechaNac = new Date(fechaNacimiento);
-  let edad = hoy.getFullYear() - fechaNac.getFullYear();
-  const mes = hoy.getMonth() - fechaNac.getMonth();
-
-  if (mes < 0 || (mes === 0 && hoy.getDate() < fechaNac.getDate())) {
-    edad--;
-  }
-
-  return edad;
+  return edadEn(fechaNacimiento) ?? 0;
 }

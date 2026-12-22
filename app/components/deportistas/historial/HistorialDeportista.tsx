@@ -21,6 +21,7 @@ import type { Nivel } from "@/app/deportistas/types";
 import CambioNivelDialog from "./CambioNivelDialog";
 import CambioPlanDialog from "./CambioPlanDialog";
 import RegistroMedicoDialog from "./RegistroMedicoDialog";
+import { fechaDia } from "@/app/lib/formato";
 
 interface Props {
   deportistaId: number;
@@ -30,7 +31,7 @@ interface Props {
   onNivelCambiado: () => void;
 }
 
-const fecha = (iso: string) => new Date(iso).toLocaleDateString();
+const fecha = (iso: string) => fechaDia(iso);
 
 /** Encabezado + estados de carga/vacío comunes a las secciones del historial. */
 function SeccionHistorial({

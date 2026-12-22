@@ -29,6 +29,7 @@ import { format } from "date-fns";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
+import { fechaDiaALocal } from "@/app/lib/formato";
 
 interface Descuento {
   id: number;
@@ -56,8 +57,8 @@ export function ModalEditarConvenio({
   const [guardando, setGuardando] = useState(false);
   const [nombreEmpresa, setNombreEmpresa] = useState(convenio.nombreEmpresa);
   const [descuentoId, setDescuentoId] = useState<string>(String(convenio.descuento.id));
-  const [fechaInicio, setFechaInicio] = useState<Date | undefined>(new Date(convenio.fechaInicio));
-  const [fechaFin, setFechaFin] = useState<Date | undefined>(new Date(convenio.fechaFin));
+  const [fechaInicio, setFechaInicio] = useState<Date | undefined>(fechaDiaALocal(convenio.fechaInicio));
+  const [fechaFin, setFechaFin] = useState<Date | undefined>(fechaDiaALocal(convenio.fechaFin));
   const [descuentos, setDescuentos] = useState<Descuento[]>([]);
 
   useEffect(() => {
@@ -67,8 +68,8 @@ export function ModalEditarConvenio({
     // (si no, desaparecería del selector y forzaría a cambiarlo sin querer).
     setNombreEmpresa(convenio.nombreEmpresa);
     setDescuentoId(String(convenio.descuento.id));
-    setFechaInicio(new Date(convenio.fechaInicio));
-    setFechaFin(new Date(convenio.fechaFin));
+    setFechaInicio(fechaDiaALocal(convenio.fechaInicio));
+    setFechaFin(fechaDiaALocal(convenio.fechaFin));
 
     api
       .get("/api/descuentos")

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ProgresionGrupo, ResumenEvaluacion } from "@/app/lib/dashboard";
 import { type CargaPerezosa, Cargando, PestanaResumen, SinDatos } from "./comunes";
+import { fechaDia } from "@/app/lib/formato";
 
 interface Props {
   estado: CargaPerezosa<ResumenEvaluacion>;
@@ -66,7 +67,7 @@ export default function TabEvaluacion({
                         <TableCell className="font-medium">{g.nombreGrupo}</TableCell>
                         <TableCell className="text-muted-foreground">{g.nivel}</TableCell>
                         <TableCell className="text-muted-foreground">
-                          {new Date(g.fecha).toLocaleDateString()}
+                          {fechaDia(g.fecha)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">{g.evento}</TableCell>
                         <TableCell className="text-right font-bold">{g.puntajeTotal.toFixed(2)}</TableCell>
@@ -99,9 +100,9 @@ export default function TabEvaluacion({
             <ResponsiveContainer width="100%" height={260}>
               <LineChart data={grupoProgresion.puntos}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="fecha" fontSize={11} tickFormatter={(v) => new Date(v).toLocaleDateString()} />
+                <XAxis dataKey="fecha" fontSize={11} tickFormatter={(v) => fechaDia(v)} />
                 <YAxis fontSize={11} />
-                <RTooltip labelFormatter={(v) => new Date(v as string).toLocaleDateString()} />
+                <RTooltip labelFormatter={(v) => fechaDia(v as string)} />
                 <Line
                   type="monotone"
                   dataKey="puntajeTotal"

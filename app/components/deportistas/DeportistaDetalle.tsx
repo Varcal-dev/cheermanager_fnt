@@ -13,6 +13,7 @@ import AnonimizarTitularButton from "./AnonimizarTitularButton";
 import PagosDeportistaPanel from "./PagosDeportistaPanel";
 import FichaDeportivaPanel from "./FichaDeportivaPanel";
 import HistorialDeportista from "./historial/HistorialDeportista";
+import { fechaDia } from "@/app/lib/formato";
 
 interface Props {
   deportista: Deportista;
@@ -72,9 +73,9 @@ export default function DeportistaDetalle({ deportista, niveles, planesPago, onN
           <div>
             <h4 className="font-semibold mb-2">Datos Personales</h4>
             <div className="space-y-2">
-              <Dato etiqueta="Fecha de Nacimiento:" valor={new Date(deportista.fechaNacimiento).toLocaleDateString()} />
+              <Dato etiqueta="Fecha de Nacimiento:" valor={fechaDia(deportista.fechaNacimiento)} />
               <Dato etiqueta="Teléfono:" valor={deportista.telefono} />
-              <Dato etiqueta="Fecha de Inscripción:" valor={new Date(deportista.fechaRegistro).toLocaleDateString()} />
+              <Dato etiqueta="Fecha de Inscripción:" valor={fechaDia(deportista.fechaRegistro)} />
               <Dato etiqueta="Peso:" valor={`${deportista.peso} kg`} />
               <Dato etiqueta="Altura:" valor={`${deportista.altura} cm`} />
             </div>

@@ -27,6 +27,7 @@ import { api } from "@/lib/api";
 import CrearDescuentoForm from "../components/Forms/CrearDescuentoForm";
 import ModalEditarDescuento from "../components/Forms/ModalEditarDescuento";
 import ModalEliminarDescuento from "../components/Forms/ModalEliminarDescuento";
+import { fechaDia, hoyBogota } from "@/app/lib/formato";
 
 // Nota: esta página antes también traía un tab "Convenios" con datos
 // 100% de ejemplo, que ni siquiera se llegaba a mostrar (no había
@@ -144,9 +145,9 @@ export default function DescuentosPage() {
                       <TableCell>{descuento.descripcion}</TableCell>
                       <TableCell>{descuento.porcentaje}%</TableCell>
                       <TableCell>
-                        {new Date(descuento.fechaInicio).toLocaleDateString()}
+                        {fechaDia(descuento.fechaInicio)}
                         {descuento.fechaFin
-                          ? ` - ${new Date(descuento.fechaFin).toLocaleDateString()}`
+                          ? ` - ${fechaDia(descuento.fechaFin)}`
                           : " - Sin fecha de fin"}
                       </TableCell>
                       <TableCell>
@@ -203,9 +204,8 @@ export default function DescuentosPage() {
               {
                 descuentos.filter((d) => {
                   if (!d.activo) return false;
-                  const hoy = new Date();
-                  const fin = d.fechaFin ? new Date(d.fechaFin) : null;
-                  return !fin || fin >= hoy;
+                  // Texto contra texto: el último día de vigencia todavía cuenta (con Date, desde las 7 pm del día anterior no).
+                  return !d.fechaFin || d.fechaFin.slice(0, 10) >= hoyBogota();
                 }).length
               }
             </div>

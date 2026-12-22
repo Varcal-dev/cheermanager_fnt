@@ -31,6 +31,7 @@ import ResultadosEventoPanel from "../components/eventos/ResultadosEventoPanel";
 import PremiosEventoPanel from "../components/eventos/PremiosEventoPanel";
 import CobroEventoPanel from "../components/eventos/CobroEventoPanel";
 import React from "react";
+import { fechaDia } from "@/app/lib/formato";
 
 type Vista = "proximos" | "historial" | "todos";
 
@@ -167,7 +168,7 @@ export default function EventosPage() {
                             </TableCell>
                             <TableCell className="font-medium">{evento.nombre}</TableCell>
                             <TableCell>
-                              {new Date(evento.fecha).toLocaleDateString()}
+                              {fechaDia(evento.fecha)}
                             </TableCell>
                             <TableCell>
                               <Badge variant="outline">{evento.tipoEvento}</Badge>

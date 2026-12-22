@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getErrorMessage } from "@/lib/api";
 import { fechaCorta, suscripcionApi, type ResumenSuscripcion } from "@/app/lib/suscripcion";
 import { moneda, paquetesApi, type VistaPaquetes } from "@/app/lib/paquetes";
+import { hoyBogota } from "@/app/lib/formato";
 
 export default function PaquetesClubPantalla() {
   const [clubes, setClubes] = useState<ResumenSuscripcion[]>([]);
@@ -92,7 +93,7 @@ export default function PaquetesClubPantalla() {
                     <td className="p-2">{a.precioAcordado !== null ? `${moneda(a.precioAcordado)} (acordado)` : "—"}</td>
                     <td className="p-2"><Badge variant={a.vigente ? "default" : "secondary"}>{a.vigente ? "Vigente" : "No vigente"}</Badge></td>
                     <td className="p-2 text-right">
-                      {(a.vigente || new Date(a.fechaInicio) > new Date()) && (
+                      {(a.vigente || a.fechaInicio.slice(0, 10) > hoyBogota()) && (
                         <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => { if (confirm("¿Terminar este paquete hoy? Solo se permite si los deportistas activos siguen cabiendo.")) accion(() => paquetesApi.terminar(Number(clubId), a.id), "Paquete terminado"); }}>Terminar</Button>
                       )}
                     </td>

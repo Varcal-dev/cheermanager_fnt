@@ -31,7 +31,7 @@ import {
 import { Target, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
-import { hoyBogota } from "@/app/lib/formato";
+import { hoyBogota, fechaDia } from "@/app/lib/formato";
 
 interface EstadoObjetivo {
   id: number;
@@ -206,7 +206,7 @@ export default function ObjetivosPanel({
                 <TableCell>{objetivo.nombre}</TableCell>
                 <TableCell>{objetivo.descripcion}</TableCell>
                 <TableCell>
-                  {new Date(objetivo.fechaCreacion).toLocaleDateString()}
+                  {fechaDia(objetivo.fechaCreacion)}
                 </TableCell>
                 <TableCell>
                   {estados.length > 0 ? (

@@ -1,4 +1,5 @@
 import type { RegistroSubCriterioInput, Seccion, SubCriterioRubrica, TopeSeccionNivel } from "@/app/lib/evaluacion-rutina";
+import { fechaDia } from "@/app/lib/formato";
 
 export const ETIQUETA_SECCION: Record<Seccion, string> = {
   Construcciones: "Construcciones",
@@ -72,6 +73,5 @@ export function hoyLocal(): string {
 
 /** Muestra una fecha "yyyy-MM-dd" sin que la zona horaria la corra un día atrás. */
 export function formatearFecha(iso: string): string {
-  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString();
+  return fechaDia(iso);
 }

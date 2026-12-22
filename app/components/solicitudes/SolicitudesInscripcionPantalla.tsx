@@ -40,6 +40,7 @@ import {
   type EstadoSolicitud,
   type Solicitud,
 } from "@/app/lib/portal";
+import { fechaDia } from "@/app/lib/formato";
 
 // Solicitudes de inscripción a temporada hechas desde el portal (deportista / acudiente).
 // El club las revisa una por una: al aprobar se crea la inscripción y sus facturas.
@@ -67,7 +68,7 @@ const VARIANTE: Record<EstadoSolicitud, "default" | "secondary" | "destructive" 
 };
 
 const fmt = (d?: string | null) =>
-  d ? new Date(d.slice(0, 10) + "T00:00:00").toLocaleDateString("es-CO") : "—";
+  fechaDia(d);
 
 export default function SolicitudesInscripcionPantalla({ embebido = false, alCambiar }: { embebido?: boolean; alCambiar?: () => void }) {
   const [filtro, setFiltro] = useState<string>("PENDIENTE");

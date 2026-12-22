@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { fechaDia, edadEn } from "@/app/lib/formato";
 
 // Acudientes (padres/tutores) y consentimientos de datos (Ley 1581) de un deportista.
 // Esto es registro de EVIDENCIA, no asesoría legal: el texto que se firma lo debe validar un abogado.
@@ -78,12 +79,8 @@ const TIPOS: { valor: string; etiqueta: string }[] = [
 
 const esMenorDeEdad = (fecha?: string | null) => {
   if (!fecha) return null; // sin fecha no se puede saber (el back tampoco adivina)
-  const nac = new Date(fecha);
-  const hoy = new Date();
-  let edad = hoy.getFullYear() - nac.getFullYear();
-  const m = hoy.getMonth() - nac.getMonth();
-  if (m < 0 || (m === 0 && hoy.getDate() < nac.getDate())) edad--;
-  return edad < 18;
+  const edad = edadEn(fecha);
+  return edad === null ? null : edad < 18;
 };
 
 export default function AcudientesConsentimientosPanel({ deportistaId, personaId, fechaNacimiento }: Props) {
@@ -364,7 +361,7 @@ export default function AcudientesConsentimientosPanel({ deportistaId, personaId
                       <p className="font-medium">{t.etiqueta}</p>
                       <p className="text-muted-foreground">
                         {vigente
-                          ? `Vigente desde ${new Date(vigente.fechaOtorgado).toLocaleDateString("es-CO")} · texto ${vigente.versionTexto} · ${vigente.canal}`
+                          ? `Vigente desde ${fechaDia(vigente.fechaOtorgado)} · texto ${vigente.versionTexto} · ${vigente.canal}`
                           : "Sin consentimiento vigente"}
                       </p>
                     </div>
@@ -392,8 +389,8 @@ export default function AcudientesConsentimientosPanel({ deportistaId, personaId
                   .map((c) => (
                     <li key={c.id}>
                       {TIPOS.find((t) => t.valor === c.tipo)?.etiqueta ?? c.tipo} · otorgado{" "}
-                      {new Date(c.fechaOtorgado).toLocaleDateString("es-CO")} · revocado{" "}
-                      {c.fechaRevocado ? new Date(c.fechaRevocado).toLocaleDateString("es-CO") : ""}
+                      {fechaDia(c.fechaOtorgado)} · revocado{" "}
+                      {c.fechaRevocado ? fechaDia(c.fechaRevocado) : ""}
                       {c.motivoRevocacion ? ` (${c.motivoRevocacion})` : ""}
                     </li>
                   ))}
