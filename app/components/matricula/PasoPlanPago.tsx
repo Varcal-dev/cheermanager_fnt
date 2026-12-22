@@ -17,6 +17,7 @@ import { toast } from "react-toastify";
 import { api } from "@/lib/api";
 import { DeportistaDisponible, FECHA_VALIDA, FECHA_MAXIMA } from "@/app/lib/matricula";
 import { formatCOP } from "@/app/lib/facturas-pagos";
+import { anioActualBogota, hoyBogota } from "@/app/lib/formato";
 
 interface PlanPago {
   id: number;
@@ -69,8 +70,8 @@ export default function PasoPlanPago({
   const [planMensualidadSeleccionado, setPlanMensualidadSeleccionado] = useState("");
   const [convenioSeleccionado, setConvenioSeleccionado] = useState("");
   const [fechaVencimiento, setFechaVencimiento] = useState(() => {
-    const año = new Date().getFullYear();
-    return new Date(año, 11, 31).toISOString().slice(0, 10);
+    const año = anioActualBogota();
+    return `${año}-12-31`;
   });
 
   useEffect(() => {
@@ -204,7 +205,7 @@ export default function PasoPlanPago({
             type="date"
             className="pl-8"
             value={fechaVencimiento}
-            min={new Date().toISOString().slice(0, 10)}
+            min={hoyBogota()}
             max={FECHA_MAXIMA}
             onChange={(e) => setFechaVencimiento(e.target.value)}
           />

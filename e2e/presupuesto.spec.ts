@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { conSesion } from "./helpers/api";
 
-const mes = new Date().toISOString().slice(0, 7);
+const mes = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }).slice(0, 7);
 const comparacion = {
   desde: mes, hasta: mes, aviso: "Informe de gestión, no contable.",
   categorias: [

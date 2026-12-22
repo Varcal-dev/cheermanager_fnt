@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
+import { hoyBogota } from "@/app/lib/formato";
 
 // ---------- Tipos ----------
 
@@ -169,7 +170,7 @@ export function calcularUnaFacturaConSaldo(
   else if (saldoPendiente <= 0) estadoCuenta = "Pagado";
   else if (
     factura.fechaVencimiento &&
-    new Date().toISOString().slice(0, 10) > factura.fechaVencimiento
+    hoyBogota() > factura.fechaVencimiento
   )
     estadoCuenta = "En mora";
   else if (totalPagado > 0) estadoCuenta = "Abono parcial";

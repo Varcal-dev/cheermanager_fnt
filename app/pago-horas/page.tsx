@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SOPORTES_PAGO, liquidarHoras, vistaPreviaLiquidacion, type SoportePago, type VistaLiquidacion } from "@/app/lib/pago-horas";
+import { hoyBogota } from "@/app/lib/formato";
 
 // Pago de horas del personal (F3 3.2): vista previa de las horas sin pagar de un entrenador y, al confirmar, nace un gasto por tercero.
 // Cada hora se valora con el vínculo vigente de su día (solo vínculos por hora y con tercero). Una hora no se paga dos veces;
@@ -18,7 +19,7 @@ import { SOPORTES_PAGO, liquidarHoras, vistaPreviaLiquidacion, type SoportePago,
 interface EntrenadorOpcion { id: number; persona: { nombre: string; apellidos: string } }
 
 const moneda = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
-const hoyISO = () => new Date().toISOString().slice(0, 10);
+const hoyISO = () => hoyBogota();
 const inicioDeMes = () => {
   const h = new Date();
   return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-01`;

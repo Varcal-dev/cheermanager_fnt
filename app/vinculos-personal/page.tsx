@@ -17,6 +17,7 @@ import {
   MODALIDADES, UNIDADES, anularVinculo, crearVinculo, etiquetaModalidad, etiquetaUnidad, listarVinculos, terminarVinculo,
   type Modalidad, type UnidadValor, type Vinculo,
 } from "@/app/lib/vinculos-personal";
+import { hoyBogota } from "@/app/lib/formato";
 
 // Vínculos del personal (F3 3.1): quién trabaja con el club, bajo qué modalidad, desde cuándo y a qué valor.
 // Datos personales y valores pactados: se ven con ver_vinculos_personal y se cambian con gestionar_vinculos_personal.
@@ -25,7 +26,7 @@ import {
 interface EntrenadorOpcion { id: number; persona: { nombre: string; apellidos: string } }
 
 const moneda = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
-const hoyISO = () => new Date().toISOString().slice(0, 10);
+const hoyISO = () => hoyBogota();
 const VACIO = { entrenadorId: "", modalidad: "PRESTACION_SERVICIOS" as Modalidad, desde: hoyISO(), hasta: "", valor: "", unidad: "HORA" as UnidadValor, terceroId: "", descripcion: "", cerrarVigente: false };
 const colorEstado: Record<string, "default" | "secondary" | "outline" | "destructive"> = { VIGENTE: "default", FUTURO: "outline", TERMINADO: "secondary", ANULADO: "destructive" };
 

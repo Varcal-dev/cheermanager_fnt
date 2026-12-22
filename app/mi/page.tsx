@@ -42,6 +42,7 @@ import {
   type Solicitud,
   type TemporadaItem,
 } from "@/app/lib/portal";
+import { hoyBogota } from "@/app/lib/formato";
 
 const ETIQUETA_CUENTA: Record<string, string> = {
   PAGADA: "Pagada",
@@ -172,7 +173,7 @@ function PortalContenido() {
 
   const dep: DeportistaResumen | undefined = perfil?.deportistas.find((d) => String(d.id) === seleccionado);
   const nombreArchivo = (tipo: string) =>
-    `${tipo}-${(dep?.nombre ?? "deportista").replace(/\s+/g, "_")}-${new Date().toISOString().slice(0, 10)}`;
+    `${tipo}-${(dep?.nombre ?? "deportista").replace(/\s+/g, "_")}-${hoyBogota()}`;
 
   const solicitar = async () => {
     if (!dep || !temporadaSel) {

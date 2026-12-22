@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
+import { hoyBogota } from "@/app/lib/formato";
 
 interface Candidato {
   deportistaId: number;
@@ -173,7 +174,7 @@ export default function AsignarDeportistasModal({
                   id="desde-grupo"
                   type="date"
                   value={desde}
-                  max={new Date().toISOString().slice(0, 10)}
+                  max={hoyBogota()}
                   onChange={(e) => setDesde(e.target.value)}
                   className="h-9 w-40"
                   title="Desde cuándo está en el grupo (vacío = hoy)"

@@ -21,6 +21,7 @@ import {
 import { Users } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
+import { hoyBogota } from "@/app/lib/formato";
 
 interface Grupo {
   id: number;
@@ -44,7 +45,7 @@ export default function AsignarGrupoAEntrenadorModal({
   const [grupoId, setGrupoId] = useState("");
   const [rol, setRol] = useState(ROLES[0]);
   const [fechaInicio, setFechaInicio] = useState(
-    new Date().toISOString().slice(0, 10),
+    hoyBogota(),
   );
 
   useEffect(() => {

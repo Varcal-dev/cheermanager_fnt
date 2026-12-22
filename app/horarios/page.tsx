@@ -55,6 +55,7 @@ import { api } from "@/lib/api";
 import NuevoHorarioModal from "../components/Forms/NuevoHorarioModal";
 import AsignarHorarioAGrupoModal from "../components/Forms/AsignarHorarioAGrupoModal";
 import CalendarioSemanal from "../components/Horarios/CalendarioSemanal";
+import { hoyBogota } from "@/app/lib/formato";
 
 interface GrupoAsociado {
   horarioEntrenamientoId: number;
@@ -233,7 +234,7 @@ export default function HorariosPage() {
   const [grupoAsistenciaId, setGrupoAsistenciaId] = useState("");
   const [horarioAsistenciaId, setHorarioAsistenciaId] = useState("");
   const [fechaAsistencia, setFechaAsistencia] = useState(
-    () => new Date().toISOString().split("T")[0],
+    () => hoyBogota(),
   );
   const [roster, setRoster] = useState<
     { deportistaId: number; nombre: string; estadoAsistenciaId: string }[]

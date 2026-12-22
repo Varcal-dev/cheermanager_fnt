@@ -30,6 +30,7 @@ import {
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
+import { hoyBogota } from "@/app/lib/formato";
 
 interface CriterioEvaluacion {
   id: number;
@@ -51,7 +52,7 @@ interface Evaluacion {
 const FORM_VACIO = {
   criterioId: "",
   puntajeObtenido: "",
-  fecha: new Date().toISOString().slice(0, 10),
+  fecha: hoyBogota(),
 };
 
 export default function EvaluacionesPanel({

@@ -33,6 +33,7 @@ import { Search, Target, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { api } from "@/lib/api";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { hoyBogota } from "@/app/lib/formato";
 
 interface DeportistaOpcion {
   deportistaId: number;
@@ -154,7 +155,7 @@ export default function ObjetivosPage() {
         nombre: form.nombre,
         descripcion: form.descripcion,
         fechaCreacion:
-          objetivoEnEdicion?.fechaCreacion ?? new Date().toISOString().slice(0, 10),
+          objetivoEnEdicion?.fechaCreacion ?? hoyBogota(),
         estadoObjetivoId: form.estadoObjetivoId ? Number(form.estadoObjetivoId) : null,
       };
 

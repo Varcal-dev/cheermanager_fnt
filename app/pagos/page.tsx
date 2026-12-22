@@ -55,6 +55,7 @@ import {
   obtenerResumenPagos,
   quitarConciliacion,
 } from "@/app/lib/facturas-pagos";
+import { mesActualBogota } from "@/app/lib/formato";
 
 // Filas por página del historial de pagos (el servidor admite hasta 100).
 const TAMANO_PAGINA = 20;
@@ -91,7 +92,7 @@ export default function PagosPage() {
 
   // Generación de cobros de mensualidad del mes.
   const [periodoAFacturar, setPeriodoAFacturar] = useState(() =>
-    new Date().toISOString().slice(0, 7),
+    mesActualBogota(),
   );
   const [generandoCobros, setGenerandoCobros] = useState(false);
   const [resumenCobros, setResumenCobros] =

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { listarTemporadas, obtenerMargen, type InformeMargen, type TemporadaOpcion } from "@/app/lib/costos-margen";
+import { anioActualBogota, hoyBogota } from "@/app/lib/formato";
 
 // Costo y margen por centro (grupo, evento, administración…), por deportista y por temporada. Permiso: ver_costos_margen.
 // Ingreso = facturado no anulado; costo = gastos no anulados por fecha de emisión. Lo no repartido sale «sin asignar».
@@ -19,10 +20,10 @@ const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("es-
 const colorMargen = (v: number) => (v < 0 ? "text-red-600" : "");
 
 function inicioDeAnio() {
-  return `${new Date().getFullYear()}-01-01`;
+  return `${anioActualBogota()}-01-01`;
 }
 function hoyISO() {
-  return new Date().toISOString().slice(0, 10);
+  return hoyBogota();
 }
 
 function Contenido() {
