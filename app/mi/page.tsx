@@ -133,7 +133,20 @@ function PortalContenido() {
     })();
   }, []);
 
+  // Cada carga lleva un número: si el usuario cambia de hijo mientras otra petición sigue en vuelo, la respuesta
+  // vieja se descarta (si no, el hijo 2 podría quedar mostrando facturas del hijo 1).
+  const cargaActual = useRef(0);
+
   const cargarDeportista = useCallback(async (id: number) => {
+    const miCarga = ++cargaActual.current;
+    // Al cambiar de hijo (o si la carga falla) no puede quedar nada del anterior en pantalla.
+    setFacturas([]);
+    setPagos([]);
+    setAsistencias([]);
+    setEvaluaciones([]);
+    setObjetivos([]);
+    setRutinas([]);
+    setSolicitudes([]);
     setCargandoDatos(true);
     try {
       const [f, p, a, e, o, r, s] = await Promise.all([
@@ -145,6 +158,7 @@ function PortalContenido() {
         portalRutinas(id),
         portalSolicitudes(id),
       ]);
+      if (miCarga !== cargaActual.current) return;
       setFacturas(f);
       setPagos(p);
       setAsistencias(a);
@@ -153,9 +167,10 @@ function PortalContenido() {
       setRutinas(r);
       setSolicitudes(s);
     } catch (err) {
+      if (miCarga !== cargaActual.current) return;
       toast.error(getErrorMessage(err, "No se pudieron cargar los datos"));
     } finally {
-      setCargandoDatos(false);
+      if (miCarga === cargaActual.current) setCargandoDatos(false);
     }
   }, []);
 
