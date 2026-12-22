@@ -27,6 +27,8 @@ export interface EstadoFacturacion {
   config: ConfigFacturacion;
   credencialesConfiguradas: boolean;
   faltantes: string[];
+  /** false mientras la emisión real ante la DIAN no esté construida: el interruptor no se puede encender. */
+  emisionDisponible: boolean;
 }
 
 export interface DocumentoElectronico {
