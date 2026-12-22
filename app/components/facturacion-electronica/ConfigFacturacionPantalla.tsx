@@ -70,7 +70,7 @@ export default function ConfigFacturacionPantalla() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-lg border p-4">
-        <Switch checked={form.activa} onCheckedChange={(v) => set("activa", v)} id="activa" />
+        <Switch checked={form.activa} disabled={!estado.emisionDisponible} onCheckedChange={(v) => set("activa", v)} id="activa" />
         <Label htmlFor="activa" className="font-medium">Facturación electrónica activa</Label>
         <Badge variant={form.activa ? "default" : "secondary"}>{form.activa ? "Activa" : "Apagada"}</Badge>
         <Badge variant={estado.credencialesConfiguradas ? "default" : "destructive"}>
@@ -78,7 +78,14 @@ export default function ConfigFacturacionPantalla() {
         </Badge>
       </div>
 
-      {estado.faltantes.length > 0 && (
+      {!estado.emisionDisponible && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          La emisión de facturas electrónicas ante la DIAN está en construcción. Puedes dejar guardados los datos fiscales
+          del club, pero todavía no se puede activar: el club sigue facturando como hasta ahora.
+        </p>
+      )}
+
+      {estado.emisionDisponible && estado.faltantes.length > 0 && (
         <p className="text-sm text-muted-foreground">Para poder activarla falta: {estado.faltantes.join(", ")}.</p>
       )}
 
