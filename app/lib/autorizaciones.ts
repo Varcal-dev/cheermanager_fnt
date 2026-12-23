@@ -11,7 +11,7 @@ export interface AutorizacionItem {
   puedeFirmar: boolean;
   motivoNoPuede: string | null;
   version: string;
-  tipos: { tipo: TipoAutorizacion; vigente: boolean }[];
+  tipos: { tipo: TipoAutorizacion; vigente: boolean; desactualizado?: boolean }[];
 }
 
 export async function portalAutorizaciones(): Promise<AutorizacionItem[]> {
