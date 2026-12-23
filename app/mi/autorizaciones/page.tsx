@@ -29,7 +29,9 @@ const ETIQUETA: Record<TipoAutorizacion, string> = {
 };
 
 function TarjetaDeportista({ item, onFirmado }: { item: AutorizacionItem; onFirmado: () => void }) {
-  const vigente = (t: TipoAutorizacion) => item.tipos.find((x) => x.tipo === t)?.vigente ?? false;
+  // "Al día" = firmada con la versión actual del texto. Una firmada con un texto anterior se vuelve a firmar.
+  const desactualizado = (t: TipoAutorizacion) => item.tipos.find((x) => x.tipo === t)?.desactualizado ?? false;
+  const vigente = (t: TipoAutorizacion) => (item.tipos.find((x) => x.tipo === t)?.vigente ?? false) && !desactualizado(t);
   const [tratamiento, setTratamiento] = useState(vigente("TRATAMIENTO_DATOS"));
   const [salud, setSalud] = useState(vigente("DATOS_SALUD"));
   const [imagen, setImagen] = useState(vigente("IMAGEN"));
@@ -69,6 +71,11 @@ function TarjetaDeportista({ item, onFirmado }: { item: AutorizacionItem; onFirm
         {vigente(tipo) && (
           <Badge variant="secondary" className="ml-2">
             Firmada
+          </Badge>
+        )}
+        {desactualizado(tipo) && (
+          <Badge variant="outline" className="ml-2">
+            Firmada con una versión anterior: vuelve a firmar
           </Badge>
         )}
       </Label>
