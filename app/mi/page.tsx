@@ -7,6 +7,7 @@ import { toast } from "react-toastify";
 import { getErrorMessage } from "@/lib/api";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AvisosPortal from "@/app/components/portal/AvisosPortal";
+import Link from "next/link";
 import AvisoAutorizaciones from "@/app/components/portal/AvisoAutorizaciones";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -236,6 +237,10 @@ function PortalContenido() {
 
         <AvisosPortal />
         <AvisoAutorizaciones />
+        <p className="text-sm text-muted-foreground print:hidden">
+          <Link href="/mi/solicitudes" className="underline text-primary">Mis datos personales</Link>: consulta, corrección,
+          supresión o revocación de autorizaciones.
+        </p>
 
         {cargando ? (
           <Loader2 className="h-5 w-5 animate-spin" />

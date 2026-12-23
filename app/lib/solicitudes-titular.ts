@@ -58,3 +58,25 @@ export const prorrogarSolicitud = (id: number, motivo: string) =>
   api.post<SolicitudTitular>(`/api/solicitudes-titular/${id}/prorroga`, { motivo }).then((r) => r.data);
 export const responderSolicitud = (id: number, respuesta: string) =>
   api.post<SolicitudTitular>(`/api/solicitudes-titular/${id}/respuesta`, { respuesta }).then((r) => r.data);
+
+export interface ResumenSolicitudes {
+  abiertas: number;
+  vencidas: number;
+  porVencer: number;
+}
+export const resumenSolicitudes = () =>
+  api.get<ResumenSolicitudes>("/api/solicitudes-titular/resumen").then((r) => r.data);
+
+// Revocatoria y supresión se ejecutan desde la solicitud (el back cierra la solicitud al terminar).
+export const ejecutarRevocatoria = (id: number, respuesta?: string) =>
+  api.post<SolicitudTitular>(`/api/solicitudes-titular/${id}/ejecutar-revocatoria`, { respuesta }).then((r) => r.data);
+export const ejecutarSupresion = (id: number, confirmacion: string, respuesta?: string) =>
+  api
+    .post<SolicitudTitular>(`/api/solicitudes-titular/${id}/ejecutar-supresion`, { confirmacion, respuesta })
+    .then((r) => r.data);
+
+// Portal: el titular (o su acudiente) radica y consulta sus propias solicitudes.
+export const portalRadicarSolicitud = (body: { tipo: TipoSolicitud; descripcion: string; deportistaId?: number }) =>
+  api.post<SolicitudTitular>("/api/portal/solicitudes-titular", body).then((r) => r.data);
+export const portalMisSolicitudes = () =>
+  api.get<SolicitudTitular[]>("/api/portal/solicitudes-titular").then((r) => r.data ?? []);

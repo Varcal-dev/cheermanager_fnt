@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useUser } from "@/context/UserContext";
 import { getErrorMessage } from "@/lib/api";
 import {
-  CANALES, TIPOS, etiquetaTipo, listarSolicitudes, ponerEnTramite, prorrogarSolicitud, registrarSolicitud,
+  CANALES, TIPOS, ejecutarRevocatoria, ejecutarSupresion, etiquetaTipo, listarSolicitudes, ponerEnTramite, prorrogarSolicitud, registrarSolicitud,
   responderSolicitud, type EstadoSolicitud, type SolicitudTitular, type TipoSolicitud,
 } from "@/app/lib/solicitudes-titular";
 
@@ -32,11 +32,13 @@ function Plazo({ s }: { s: SolicitudTitular }) {
   return <Badge variant={s.diasHabilesRestantes <= 3 ? "destructive" : "outline"}>{s.diasHabilesRestantes} día(s) háb. restantes</Badge>;
 }
 
-type Accion = { tipo: "prorroga" | "respuesta"; solicitud: SolicitudTitular } | null;
+type Accion = { tipo: "prorroga" | "respuesta" | "revocatoria" | "supresion"; solicitud: SolicitudTitular } | null;
 
 export default function SolicitudesTitularPantalla() {
   const { permissions } = useUser();
   const puedeGestionar = permissions.includes("gestionar_consentimientos");
+  const puedeAnonimizar = permissions.includes("anonimizar_titular");
+  const [confirmacion, setConfirmacion] = useState("");
   const [lista, setLista] = useState<SolicitudTitular[]>([]);
   const [filtro, setFiltro] = useState<"TODAS" | EstadoSolicitud>("TODAS");
   const [nuevo, setNuevo] = useState(false);
@@ -86,10 +88,18 @@ export default function SolicitudesTitularPantalla() {
     if (!accion) return;
     const { tipo, solicitud } = accion;
     const ok = await correr(
-      () => (tipo === "prorroga" ? prorrogarSolicitud(solicitud.id, texto) : responderSolicitud(solicitud.id, texto)),
-      tipo === "prorroga" ? "Prórroga registrada" : "Respuesta registrada",
+      () => {
+        if (tipo === "prorroga") return prorrogarSolicitud(solicitud.id, texto);
+        if (tipo === "revocatoria") return ejecutarRevocatoria(solicitud.id, texto || undefined);
+        if (tipo === "supresion") return ejecutarSupresion(solicitud.id, confirmacion, texto || undefined);
+        return responderSolicitud(solicitud.id, texto);
+      },
+      tipo === "prorroga" ? "Prórroga registrada"
+        : tipo === "revocatoria" ? "Autorizaciones revocadas y solicitud respondida"
+        : tipo === "supresion" ? "Datos anonimizados y solicitud respondida"
+        : "Respuesta registrada",
     );
-    if (ok) { setAccion(null); setTexto(""); }
+    if (ok) { setAccion(null); setTexto(""); setConfirmacion(""); }
   };
 
   return (
@@ -147,6 +157,12 @@ export default function SolicitudesTitularPantalla() {
                   {!s.prorrogada && !s.vencida && (
                     <Button size="sm" variant="outline" disabled={ocupado} onClick={() => { setTexto(""); setAccion({ tipo: "prorroga", solicitud: s }); }}>Prorrogar</Button>
                   )}
+                  {s.tipo === "REVOCATORIA" && s.personaId != null && (
+                    <Button size="sm" variant="secondary" disabled={ocupado} onClick={() => { setTexto(""); setAccion({ tipo: "revocatoria", solicitud: s }); }}>Revocar autorizaciones</Button>
+                  )}
+                  {s.tipo === "SUPRESION" && s.personaId != null && puedeAnonimizar && (
+                    <Button size="sm" variant="destructive" disabled={ocupado} onClick={() => { setTexto(""); setConfirmacion(""); setAccion({ tipo: "supresion", solicitud: s }); }}>Suprimir datos</Button>
+                  )}
                   <Button size="sm" disabled={ocupado} onClick={() => { setTexto(""); setAccion({ tipo: "respuesta", solicitud: s }); }}>Registrar respuesta</Button>
                 </div>
               )}
@@ -197,17 +213,41 @@ export default function SolicitudesTitularPantalla() {
       <Dialog open={!!accion} onOpenChange={(o) => !o && setAccion(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{accion?.tipo === "prorroga" ? "Prorrogar el plazo" : "Registrar la respuesta dada"}</DialogTitle>
+            <DialogTitle>
+              {accion?.tipo === "prorroga" ? "Prorrogar el plazo"
+                : accion?.tipo === "revocatoria" ? "Revocar las autorizaciones del titular"
+                : accion?.tipo === "supresion" ? "Suprimir (anonimizar) los datos del titular"
+                : "Registrar la respuesta dada"}
+            </DialogTitle>
             <DialogDescription>
               {accion?.tipo === "prorroga"
                 ? "Solo se puede una vez y antes de vencer. Debes informar al titular el motivo y la nueva fecha."
+                : accion?.tipo === "revocatoria"
+                ? "Se cierran todas sus autorizaciones vigentes (tratamiento, salud e imagen) y la solicitud queda respondida. Los datos de salud dejan de mostrarse."
+                : accion?.tipo === "supresion"
+                ? "Irreversible. El deportista debe estar retirado y sin saldo pendiente. Escribe ANONIMIZAR para confirmar."
                 : "Deja constancia de lo que se le respondió al titular. Después no se puede modificar."}
             </DialogDescription>
           </DialogHeader>
-          <Textarea rows={5} maxLength={accion?.tipo === "prorroga" ? 500 : 2000} value={texto} onChange={(e) => setTexto(e.target.value)} />
+          {accion?.tipo === "supresion" && (
+            <Input placeholder="ANONIMIZAR" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} />
+          )}
+          <Textarea
+            rows={5}
+            maxLength={accion?.tipo === "prorroga" ? 500 : 2000}
+            placeholder={accion?.tipo === "revocatoria" || accion?.tipo === "supresion" ? "Respuesta al titular (opcional)" : undefined}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+          />
           <DialogFooter>
             <Button variant="outline" onClick={() => setAccion(null)}>Cancelar</Button>
-            <Button disabled={ocupado} onClick={confirmarAccion}>Confirmar</Button>
+            <Button
+              disabled={ocupado || (accion?.tipo === "supresion" && confirmacion.trim() !== "ANONIMIZAR")}
+              variant={accion?.tipo === "supresion" ? "destructive" : "default"}
+              onClick={confirmarAccion}
+            >
+              Confirmar
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
