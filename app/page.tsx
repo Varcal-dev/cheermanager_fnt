@@ -28,7 +28,7 @@ import {
   obtenerResumenAdministracion,
   obtenerResumenTienda,
 } from "@/app/lib/dashboard";
-import { KpiCard } from "@/app/components/inicio/comunes";
+import { ErrorCarga, KpiCard } from "@/app/components/inicio/comunes";
 import { useResumenPerezoso } from "@/app/components/inicio/useResumenPerezoso";
 import TabGeneral from "@/app/components/inicio/TabGeneral";
 import TabFinanciero from "@/app/components/inicio/TabFinanciero";
@@ -71,9 +71,11 @@ function HomeClub() {
   const [resumen, setResumen] = useState<ResumenInicio | null>(null);
   const [cargandoResumen, setCargandoResumen] = useState(true);
   const [inscripcionesSinGrupo, setInscripcionesSinGrupo] = useState(0);
+  const [errorResumen, setErrorResumen] = useState(false);
 
-  useEffect(() => {
+  const cargarResumen = () => {
     setCargandoResumen(true);
+    setErrorResumen(false);
     // /api/inscripciones/detalle exige gestionar_inscripciones: sin ese permiso ni se pide ni se muestra el KPI.
     Promise.allSettled([
       obtenerResumenInicio(),
@@ -83,6 +85,7 @@ function HomeClub() {
         if (resResumen.status === "fulfilled") {
           setResumen(resResumen.value);
         } else {
+          setErrorResumen(true);
           toast.error("No se pudo cargar el resumen del panel de inicio");
         }
 
@@ -94,6 +97,10 @@ function HomeClub() {
         }
       })
       .finally(() => setCargandoResumen(false));
+  };
+
+  useEffect(() => {
+    cargarResumen();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -115,12 +122,17 @@ function HomeClub() {
   // Horarios se vuelve a consultar cuando cambia el rango de días, así que no usa el hook de una sola carga.
   const [horariosData, setHorariosData] = useState<ResumenHorarios | null>(null);
   const [cargandoHorarios, setCargandoHorarios] = useState(false);
+  const [errorHorarios, setErrorHorarios] = useState(false);
   const [diasHorarios, setDiasHorarios] = useState("30");
   const cargarHorarios = (dias: string) => {
     setCargandoHorarios(true);
+    setErrorHorarios(false);
     obtenerResumenHorarios(Number(dias))
       .then(setHorariosData)
-      .catch(() => toast.error("No se pudo cargar el resumen de asistencia"))
+      .catch(() => {
+        setErrorHorarios(true);
+        toast.error("No se pudo cargar el resumen de asistencia");
+      })
       .finally(() => setCargandoHorarios(false));
   };
 
@@ -162,11 +174,16 @@ function HomeClub() {
         {/* Lista de puesta en marcha: solo aparece mientras falte algo (GET /api/onboarding) */}
         <OnboardingCard />
 
+        {errorResumen && !cargandoResumen && (
+          <ErrorCarga mensaje="No se pudo cargar el resumen del panel de inicio." onReintentar={cargarResumen} />
+        )}
+
         {/* KPIs principales — conectados a /api/dashboard/inicio */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <KpiCard
             title="Deportistas Activos"
-            value={cargandoResumen ? "…" : String(resumen?.deportistasActivos ?? 0)}
+            value={errorResumen ? "—" : String(resumen?.deportistasActivos ?? 0)}
+            cargando={cargandoResumen}
             description={`${resumen?.totalGrupos ?? 0} grupos activos`}
             icon={<UserPlus className="h-5 w-5" />}
             tone="primary"
@@ -176,7 +193,8 @@ function HomeClub() {
           {(cargandoResumen || resumen?.carteraPendienteTotal != null) && (
             <KpiCard
               title="Cartera Pendiente"
-              value={cargandoResumen ? "…" : formatCOP(resumen?.carteraPendienteTotal ?? 0)}
+              value={errorResumen ? "—" : formatCOP(resumen?.carteraPendienteTotal ?? 0)}
+              cargando={cargandoResumen}
               description={`${resumen?.facturasConSaldoPendiente ?? 0} facturas con saldo`}
               icon={<DollarSign className="h-5 w-5" />}
               tone="success"
@@ -185,9 +203,10 @@ function HomeClub() {
           )}
           <KpiCard
             title="Asistencia (7 días)"
+            cargando={cargandoResumen}
             value={
-              cargandoResumen
-                ? "…"
+              errorResumen
+                ? "—"
                 : resumen?.porcentajeAsistenciaUltimos7Dias != null
                   ? `${resumen.porcentajeAsistenciaUltimos7Dias.toFixed(0)}%`
                   : "Sin datos"
@@ -200,7 +219,8 @@ function HomeClub() {
           {puedeInscripciones && (
             <KpiCard
               title="Sin grupo asignado"
-              value={cargandoResumen ? "…" : String(inscripcionesSinGrupo)}
+              value={errorResumen ? "—" : String(inscripcionesSinGrupo)}
+              cargando={cargandoResumen}
               description="inscripciones esperando grupo"
               icon={<UserPlus className="h-5 w-5" />}
               tone="destructive"
@@ -251,6 +271,8 @@ function HomeClub() {
             <TabHorarios
               data={horariosData}
               cargando={cargandoHorarios}
+              error={errorHorarios}
+              onReintentar={() => cargarHorarios(diasHorarios)}
               dias={diasHorarios}
               onCambiarDias={(v) => {
                 setDiasHorarios(v);

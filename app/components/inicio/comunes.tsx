@@ -2,9 +2,12 @@
 
 import type React from "react";
 import Link from "next/link";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RTooltip } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CargandoPiramide } from "@/components/CargandoPiramide";
 import { cn } from "@/lib/utils";
 
 // Piezas compartidas por las pestañas del dashboard de inicio.
@@ -21,12 +24,44 @@ export const CHART_COLORS = [
 export interface CargaPerezosa<T> {
   data: T | null;
   cargando: boolean;
+  /** La última carga falló: se muestra el mensaje con «Reintentar» en vez de dejar la pestaña vacía. */
+  error?: boolean;
+  reintentar?: () => void;
 }
 
-export function Cargando() {
+/** Pirámide de porristas + esqueleto de tarjetas: la pantalla ya muestra la forma de lo que viene. */
+export function Cargando({ tarjetas = 3 }: { tarjetas?: number }) {
   return (
-    <div className="flex items-center justify-center py-10 text-muted-foreground">
-      <Loader2 className="h-4 w-4 animate-spin mr-2" /> Cargando…
+    <div className="space-y-4 py-4">
+      <CargandoPiramide />
+      <div className="grid gap-4 md:grid-cols-3" aria-hidden="true">
+        {Array.from({ length: tarjetas }).map((_, i) => (
+          <Card key={i}>
+            <CardHeader className="pb-2">
+              <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <Skeleton className="h-8 w-2/3" />
+              <Skeleton className="h-3 w-full" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Fallo de carga visible, con reintento (antes solo salía un toast que desaparecía). */
+export function ErrorCarga({ mensaje, onReintentar }: { mensaje: string; onReintentar?: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-md border border-destructive/30 bg-destructive/5 py-6 text-center">
+      <AlertTriangle className="h-5 w-5 text-destructive" />
+      <p className="text-sm text-foreground">{mensaje}</p>
+      {onReintentar && (
+        <Button size="sm" variant="outline" onClick={onReintentar}>
+          <RefreshCw className="mr-2 h-3.5 w-3.5" /> Reintentar
+        </Button>
+      )}
     </div>
   );
 }
@@ -47,7 +82,7 @@ export function PestanaResumen<T>({
 }) {
   if (estado.cargando) return <Cargando />;
   if (estado.data) return <>{children(estado.data)}</>;
-  return <SinDatos>{fallo}</SinDatos>;
+  return estado.error ? <ErrorCarga mensaje={fallo} onReintentar={estado.reintentar} /> : <SinDatos>{fallo}</SinDatos>;
 }
 
 const KPI_TONES = {
@@ -71,6 +106,7 @@ export function KpiCard({
   icon,
   link,
   tone = "primary",
+  cargando = false,
 }: {
   title: string;
   value: string;
@@ -79,6 +115,8 @@ export function KpiCard({
   /** Sin `link` la tarjeta es solo informativa (el usuario no tiene permiso para la pantalla de destino). */
   link?: string;
   tone?: keyof typeof KPI_TONES;
+  /** Muestra un esqueleto en lugar del valor mientras llega el dato. */
+  cargando?: boolean;
 }) {
   const tarjeta = (
       <Card className={cn("lane-accent hover:shadow-md transition-shadow", KPI_TONES[tone])}>
@@ -87,7 +125,11 @@ export function KpiCard({
           <span className={cn("rounded-md p-1.5", KPI_BG[tone])}>{icon}</span>
         </CardHeader>
         <CardContent className="pl-5">
-          <div className="text-3xl font-display font-bold text-foreground font-figures">{value}</div>
+          {cargando ? (
+            <Skeleton className="h-9 w-24" />
+          ) : (
+            <div className="text-3xl font-display font-bold text-foreground font-figures">{value}</div>
+          )}
           <div className="flex items-center mt-1">
             <span className="text-xs text-muted-foreground">{description}</span>
           </div>

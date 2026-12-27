@@ -6,17 +6,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ResumenHorarios } from "@/app/lib/dashboard";
-import { Cargando, KpiCard, SinDatos } from "./comunes";
+import { Cargando, ErrorCarga, KpiCard, SinDatos } from "./comunes";
 
 interface Props {
   data: ResumenHorarios | null;
   cargando: boolean;
+  error?: boolean;
+  onReintentar?: () => void;
   dias: string;
   onCambiarDias: (dias: string) => void;
 }
 
 /** Pestaña Horarios — /api/dashboard/horarios (se vuelve a consultar al cambiar el rango de días). */
-export default function TabHorarios({ data, cargando, dias, onCambiarDias }: Props) {
+export default function TabHorarios({ data, cargando, error, onReintentar, dias, onCambiarDias }: Props) {
   return (
     <>
       <div className="flex items-center justify-between">
@@ -123,7 +125,11 @@ export default function TabHorarios({ data, cargando, dias, onCambiarDias }: Pro
           </div>
         </>
       ) : (
-        <SinDatos>No se pudo cargar el resumen de asistencia.</SinDatos>
+        error ? (
+          <ErrorCarga mensaje="No se pudo cargar el resumen de asistencia." onReintentar={onReintentar} />
+        ) : (
+          <SinDatos>No se pudo cargar el resumen de asistencia.</SinDatos>
+        )
       )}
     </>
   );
