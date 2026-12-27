@@ -176,7 +176,7 @@ export default function AnalisisPantalla() {
                       <TableCell className="text-right">{pct(m.tasaAsistencia)}</TableCell>
                       <TableCell className="text-right">{pct(m.retencion)}</TableCell>
                       <TableCell className="text-right">{m.promedioEvaluacion === null ? "—" : m.promedioEvaluacion.toFixed(2)}</TableCell>
-                      <TableCell className="text-right">{formatCOP(m.cobrado)}</TableCell>
+                      <TableCell className="text-right">{m.cobrado == null ? "—" : formatCOP(m.cobrado)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

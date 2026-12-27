@@ -78,7 +78,7 @@ export interface MesAnalisis {
   retencion: number | null;
   promedioEvaluacion: number | null;
   evaluaciones: number;
-  cobrado: number;
+  cobrado: number | null;
   bajas: number;
   reingresos: number;
 }
@@ -92,7 +92,7 @@ export interface RiesgoAsistencia {
 export interface Analisis {
   desde: string;
   hasta: string;
-  resumen: { altas: number; tasaAsistencia: number | null; retencionPromedio: number | null; promedioEvaluacion: number | null; cobrado: number; bajas: number; reingresos: number };
+  resumen: { altas: number; tasaAsistencia: number | null; retencionPromedio: number | null; promedioEvaluacion: number | null; cobrado: number | null; bajas: number; reingresos: number };
   meses: MesAnalisis[];
   enRiesgo: RiesgoAsistencia[];
   motivosBaja: { motivo: string; cantidad: number }[];
