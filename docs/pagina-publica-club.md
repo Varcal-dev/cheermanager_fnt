@@ -146,7 +146,7 @@ public/unete/portada-2.jpg
 
 - `app/unete/[slug]/page.tsx`, `app/unete/[slug]/loading.tsx`
 - `app/lib/club-publico.ts`, `app/lib/club-publico.test.ts`
-- `app/components/unete/*` (16 componentes + `club-publico.css` + `SolicitudIngreso.test.tsx`)
+- `app/components/unete/*` (15 componentes + `club-publico.css` + `SolicitudIngreso.test.tsx`)
 - `public/unete/portada-1.jpg`, `public/unete/portada-2.jpg`
 - `docs/pagina-publica-club.md` (este documento)
 
