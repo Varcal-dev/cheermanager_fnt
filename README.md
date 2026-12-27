@@ -125,7 +125,7 @@ Leyenda: ✅ vista completa · 🟡 parcial · ❌ falta la vista (el back ya ex
 | Conciliación de movimientos y contabilidad | ✅ | `/conciliacion`, `/contabilidad` (periodos contables, rol contador, paquete contable) |
 | Centros de costo, costos y margen, presupuesto | ✅ | `/centros-costo`, `/costos-margen`, `/presupuesto`, `/margen-tienda` (costo de compra del inventario) |
 | Personal: vínculos y pago de horas | ✅ | `/vinculos-personal`, `/pago-horas`, `/asistencia-personal`, `/gestion-entrenadores` |
-| Ingreso: interesados y pre-inscripción | ✅ | `/interesados`, `/pre-inscribir`, landing pública `public/unete.html` |
+| Ingreso: interesados y pre-inscripción | ✅ | `/interesados`, `/pre-inscribir`, página pública de cada club `/unete/[slug]` (directorio `/unete`; el formulario queda en su sección «Solicitud de ingreso»). `public/unete.html` se conserva para enlaces ya compartidos. Ver `docs/pagina-publica-club.md` |
 | Competencias: rosters, viajes y ranking | ✅ | `/rosters`, `/viajes`, `/ranking` |
 | Comunicados, lesiones y vencimientos | ✅ | `/comunicados`, `/lesiones`, `/vencimientos` |
 | Facturación electrónica, uniformes y reportes | ✅ | `/facturacion-electronica`, `/uniformes`, `/reportes` |
