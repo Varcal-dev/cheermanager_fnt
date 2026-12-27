@@ -24,14 +24,15 @@ import { UserProvider } from "@/context/UserContext";
 //   ≥ 1024    (escritorio) barra superior + menú lateral completo
 export default function AppShell({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
   const pathname = usePathname();
+  // Página pública "Únete" (directorio y página de cada club), sin sesión: sin menús ni guardas de permisos.
+  // Va a sangre: la página pone su propio ancho y su propio relleno.
+  const esPaginaPublica = pathname === "/unete" || pathname.startsWith("/unete/");
   const isAuthRoute =
     pathname.startsWith("/login") ||
     pathname.startsWith("/recuperar-password") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/cambiar-password") ||
-    // Página pública "Únete" (sin sesión): sin menús ni guardas de permisos.
-    pathname === "/unete" ||
-    pathname.startsWith("/unete/");
+    esPaginaPublica;
 
   return (
     <>
@@ -47,9 +48,11 @@ export default function AppShell({ children, nonce }: { children: React.ReactNod
                 {/* En teléfono se deja sitio para la barra inferior (4rem + safe-area). */}
                 <main
                   className={
-                    isAuthRoute
-                      ? "min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:p-8"
-                      : "min-w-0 flex-1 overflow-y-auto p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-8"
+                    esPaginaPublica
+                      ? "min-w-0 flex-1 overflow-y-auto"
+                      : isAuthRoute
+                        ? "min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:p-8"
+                        : "min-w-0 flex-1 overflow-y-auto p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-8"
                   }
                 >
                   {!isAuthRoute && <Breadcrumbs />}

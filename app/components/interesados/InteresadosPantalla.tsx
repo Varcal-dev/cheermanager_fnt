@@ -80,7 +80,8 @@ export default function InteresadosPantalla() {
         <h1 className="text-3xl font-bold tracking-tight">Pre-inscripciones</h1>
         <p className="text-muted-foreground">
           Personas que dejaron sus datos en el formulario público del club: clase de prueba, inscripción o lista de espera.
-          El enlace del formulario es <code>/unete.html?club=&lt;slug-del-club&gt;</code>. Para inscribirlas usa «Convertir en deportista»: crea la ficha con los datos que ya dejaron (y al acudiente si es menor); después se inscribe y se cobra desde Inscripciones.
+          El enlace para compartir es la página del club, <code>/unete/&lt;slug-del-club&gt;</code> (el formulario queda en
+          la sección «Solicitud de ingreso»). Para inscribirlas usa «Convertir en deportista»: crea la ficha con los datos que ya dejaron (y al acudiente si es menor); después se inscribe y se cobra desde Inscripciones.
         </p>
       </div>
 
