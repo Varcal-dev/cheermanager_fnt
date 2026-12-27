@@ -199,3 +199,30 @@
     background: currentColor;
   }
 }
+/* Carga con tema de cheerleading: la pirámide se arma figura por figura (ver components/CargandoPiramide.tsx). */
+@keyframes cm-sube {
+  0% { opacity: 0; transform: translateY(8px) scale(0.85); }
+  12%, 78% { opacity: 1; transform: translateY(0) scale(1); }
+  92%, 100% { opacity: 0; transform: translateY(0) scale(1); }
+}
+@keyframes cm-vuela {
+  0% { opacity: 0; transform: translateY(14px) scale(0.8); }
+  10% { opacity: 1; transform: translateY(-5px) scale(1.05); }
+  16%, 78% { opacity: 1; transform: translateY(0) scale(1); }
+  92%, 100% { opacity: 0; transform: translateY(0) scale(1); }
+}
+.cm-fig {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: cm-sube 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.22s);
+}
+.cm-fig-flyer {
+  animation-name: cm-vuela;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-fig {
+    animation: none;
+    opacity: 1;
+  }
+}
