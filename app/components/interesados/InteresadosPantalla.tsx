@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useUser } from "@/context/UserContext";
+import ConvertirInteresadoDialog from "@/app/components/interesados/ConvertirInteresadoDialog";
 import { getErrorMessage } from "@/lib/api";
 import { listarGrupos, type Grupo } from "@/app/lib/evaluaciones";
 import {
@@ -22,6 +23,8 @@ import {
 export default function InteresadosPantalla() {
   const { permissions } = useUser();
   const puedeGestionar = permissions.includes("gestionar_interesados");
+  const puedeConvertir = permissions.includes("crear_deportista");
+  const [aConvertir, setAConvertir] = useState<Interesado | null>(null);
   const [datos, setDatos] = useState<ResumenInteresados | null>(null);
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [filtro, setFiltro] = useState<"ABIERTOS" | "TODOS" | EstadoInteres>("ABIERTOS");
@@ -77,7 +80,7 @@ export default function InteresadosPantalla() {
         <h1 className="text-3xl font-bold tracking-tight">Pre-inscripciones</h1>
         <p className="text-muted-foreground">
           Personas que dejaron sus datos en el formulario público del club: clase de prueba, inscripción o lista de espera.
-          El enlace del formulario es <code>/unete.html?club=&lt;slug-del-club&gt;</code>. Al inscribirlas, hazlo en Deportistas / Inscripciones y márcalas aquí como Inscrito.
+          El enlace del formulario es <code>/unete.html?club=&lt;slug-del-club&gt;</code>. Para inscribirlas usa «Convertir en deportista»: crea la ficha con los datos que ya dejaron (y al acudiente si es menor); después se inscribe y se cobra desde Inscripciones.
         </p>
       </div>
 
@@ -143,6 +146,8 @@ export default function InteresadosPantalla() {
         </table>
       </div>
 
+      <ConvertirInteresadoDialog interesado={aConvertir} onClose={() => setAConvertir(null)} onConvertido={() => { setAConvertir(null); cargar(); }} />
+
       <Dialog open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
         <DialogContent>
           <DialogHeader>
@@ -157,7 +162,7 @@ export default function InteresadosPantalla() {
                 <Label>Estado</Label>
                 <Select value={form.estado} onValueChange={(v) => setForm({ ...form, estado: v as EstadoInteres })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{ESTADOS_INTERES.map((e) => <SelectItem key={e.valor} value={e.valor}>{e.etiqueta}</SelectItem>)}</SelectContent>
+                  <SelectContent>{ESTADOS_INTERES.filter((e) => e.valor !== "INSCRITO" || sel?.estado === "INSCRITO").map((e) => <SelectItem key={e.valor} value={e.valor} disabled={sel?.estado === "INSCRITO" && e.valor !== "INSCRITO"}>{e.etiqueta}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>
@@ -176,6 +181,10 @@ export default function InteresadosPantalla() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setSel(null)}>Cerrar</Button>
+            {puedeConvertir && sel && !sel.deportistaId && sel.estado !== "INSCRITO" && sel.estado !== "DESCARTADO" && (
+              <Button variant="secondary" onClick={() => { setAConvertir(sel); setSel(null); }}>Convertir en deportista</Button>
+            )}
+            {sel?.deportistaId && <span className="mr-auto self-center text-sm text-muted-foreground">Ya es deportista (ficha #{sel.deportistaId})</span>}
             {puedeGestionar && <Button disabled={ocupado} onClick={guardar}>Guardar</Button>}
           </DialogFooter>
         </DialogContent>
