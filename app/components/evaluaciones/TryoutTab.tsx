@@ -1,6 +1,7 @@
 "use client";
 
 import NombreCriterio from "@/app/components/evaluaciones/NombreCriterio";
+import CandidatosTryout from "@/app/components/evaluaciones/CandidatosTryout";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -499,9 +500,11 @@ export default function TryoutTab({ grupos, criterios, onCriteriosCambian }: {
               <TabsList>
                 {puedeCrear && <TabsTrigger value="evaluar">Evaluar</TabsTrigger>}
                 <TabsTrigger value="resultados">Resultados</TabsTrigger>
+                <TabsTrigger value="candidatos">Candidatos (interesados)</TabsTrigger>
               </TabsList>
               {puedeCrear && <TabsContent value="evaluar" className="pt-4"><EvaluarPlantilla plantilla={actual} grupos={grupos} /></TabsContent>}
               <TabsContent value="resultados" className="pt-4"><ResultadosPlantillaView plantilla={actual} /></TabsContent>
+              <TabsContent value="candidatos" className="pt-4"><CandidatosTryout plantilla={actual} /></TabsContent>
             </Tabs>
           </CardContent>
         </Card>
