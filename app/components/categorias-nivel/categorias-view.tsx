@@ -1,9 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { Search, Download, Layers, Filter } from "lucide-react"
+import { Search, Download, Layers, Filter, Plus, Pencil, Trash2 } from "lucide-react"
 import { toast } from "react-toastify"
-import { api } from "@/lib/api"
+import { api, getErrorMessage } from "@/lib/api"
+import { useUser } from "@/context/UserContext"
+import CategoriaNivelDialog, { type Opcion } from "./CategoriaNivelDialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -47,13 +49,34 @@ export function CategoriasView() {
   const [nivelFiltro, setNivelFiltro] = React.useState("all")
   const [divisionFiltro, setDivisionFiltro] = React.useState("all")
   const [page, setPage] = React.useState(1)
+  const { permissions } = useUser()
+  const puedeCrear = permissions.includes("crear_categoria_nivel")
+  const puedeEditar = permissions.includes("modificar_categoria_nivel")
+  const puedeEliminar = permissions.includes("eliminar_categoria_nivel")
+  const [dialogo, setDialogo] = React.useState<{ abierto: boolean; categoria: CategoriaNivel | null }>({ abierto: false, categoria: null })
+  // Catálogos completos: un nivel o división nuevos todavía no tienen categorías y no saldrían de los datos de la tabla.
+  const [nivelesCat, setNivelesCat] = React.useState<Opcion[]>([])
+  const [divisionesCat, setDivisionesCat] = React.useState<Opcion[]>([])
 
-  React.useEffect(() => {
+  const cargar = React.useCallback(() => {
     api.get("/api/categorias-nivel")
       .then((res) => setCategorias(res.data))
       .catch(() => toast.error("No se pudo cargar el catálogo de categorías"))
       .finally(() => setLoading(false))
   }, [])
+
+  React.useEffect(() => {
+    cargar()
+    api.get("/api/niveles").then((r) => setNivelesCat(r.data ?? [])).catch(() => {})
+    api.get("/api/divisiones").then((r) => setDivisionesCat(r.data ?? [])).catch(() => {})
+  }, [cargar])
+
+  const eliminar = (c: CategoriaNivel) => {
+    if (!window.confirm(`¿Eliminar la categoría "${c.nombre}"?`)) return
+    api.delete(`/api/categorias-nivel/${c.id}`)
+      .then(() => { toast.success("Categoría eliminada"); cargar() })
+      .catch((e) => toast.error(getErrorMessage(e, "No se pudo eliminar la categoría")))
+  }
 
   // Opciones de filtro derivadas de los datos ya cargados (es un catálogo, no hace falta pedirlas aparte)
   const niveles = React.useMemo(() => {
@@ -113,7 +136,7 @@ export function CategoriasView() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Categorías por Nivel</h1>
         <p className="text-sm text-muted-foreground">
-          Catálogo oficial FEDECOLCHEER — cruce de nivel y división. Solo lectura.
+          Catálogo de categorías del club — cruce de nivel y división (base: FEDECOLCHEER).
         </p>
       </div>
 
@@ -189,6 +212,12 @@ export function CategoriasView() {
                   <Download data-icon="inline-start" />
                   Exportar
                 </Button>
+                {puedeCrear && (
+                  <Button onClick={() => setDialogo({ abierto: true, categoria: null })}>
+                    <Plus data-icon="inline-start" />
+                    Nueva categoría
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -204,6 +233,7 @@ export function CategoriasView() {
                   <TableHead>Rango de edad</TableHead>
                   <TableHead>Atletas</TableHead>
                   <TableHead>Estado</TableHead>
+                  {(puedeEditar || puedeEliminar) && <TableHead className="w-24"><span className="sr-only">Acciones</span></TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -226,6 +256,20 @@ export function CategoriasView() {
                       <TableCell>
                         <Badge variant="outline">{c.estadoCategoriaNivel.nombre}</Badge>
                       </TableCell>
+                      {(puedeEditar || puedeEliminar) && (
+                        <TableCell>
+                          <div className="flex gap-1">
+                            {puedeEditar && (
+                              <Button variant="ghost" size="icon" aria-label={`Editar ${c.nombre}`}
+                                onClick={() => setDialogo({ abierto: true, categoria: c })}><Pencil className="size-4" /></Button>
+                            )}
+                            {puedeEliminar && (
+                              <Button variant="ghost" size="icon" aria-label={`Eliminar ${c.nombre}`}
+                                onClick={() => eliminar(c)}><Trash2 className="size-4" /></Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))
                 )}
@@ -243,6 +287,15 @@ export function CategoriasView() {
           </div>
         </CardContent>
       </Card>
+
+      <CategoriaNivelDialog
+        abierto={dialogo.abierto}
+        categoria={dialogo.categoria}
+        niveles={nivelesCat}
+        divisiones={divisionesCat}
+        onClose={() => setDialogo({ abierto: false, categoria: null })}
+        onGuardada={cargar}
+      />
     </div>
   )
 }
