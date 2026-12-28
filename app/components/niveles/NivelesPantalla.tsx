@@ -48,13 +48,6 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   AlertDialog,
   AlertDialogTrigger,
   AlertDialogContent,
@@ -65,7 +58,7 @@ import {
   AlertDialogTitle,
   AlertDialogDescription,
 } from "@/components/ui/alert-dialog";
-import { api } from "@/lib/api";
+import { api, getErrorMessage } from "@/lib/api";
 
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { toast } from "react-toastify";
@@ -110,8 +103,6 @@ export default function NivelesPantalla() {
   const [open, setOpen] = useState(false);
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
-  const [categoriaId, setCategoriaId] = useState<string>("");
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
 
  const onCreated = () => {
   api
@@ -124,13 +115,6 @@ export default function NivelesPantalla() {
     });
 };
 
-  useEffect(() => {
-  api
-    .get(`/api/categorias-nivel`)
-    .then((res) => setCategorias(res.data))
-    .catch((err) => console.error("Error cargando categorías:", err));
-}, []);
-
   const [modalAbierto, setModalAbierto] = useState(false);
 
   const abrirModal = () => {
@@ -140,12 +124,13 @@ export default function NivelesPantalla() {
   const { guardando, ejecutar } = useGuardar();
 
   const handleSubmit = () => {
-    if (!categoriaId || !nombre) return;
+    if (!nombre.trim()) {
+      toast.error("Escribe el nombre del nivel");
+      return;
+    }
 
-    const payload = {
-      nombre,
-      categoriaId: parseInt(categoriaId),
-    };
+    // El nivel es solo un nombre; las categorías (nivel + división) se crean en "Categorías por nivel".
+    const payload = { nombre: nombre.trim() };
 
     void ejecutar(() => api
       .post(`/api/niveles`, payload)
@@ -156,12 +141,11 @@ export default function NivelesPantalla() {
         setModalAbierto(false);
         setNombre("");
         setDescripcion("");
-        setCategoriaId("");
       })
 
       .catch((err) => {
         console.error("Error Creando el nivel:", err);
-        toast("No se pudo crear el nivel. Intenta nuevamente.");
+        toast.error(getErrorMessage(err, "No se pudo crear el nivel. Intenta nuevamente."));
       }));
   };
 
@@ -188,7 +172,8 @@ export default function NivelesPantalla() {
       })
       .catch((err) => {
         console.error("Error eliminando nivel:", err);
-        toast("Error al eliminar");
+        setDialogAbierto(false);
+        toast.error(getErrorMessage(err, "No se pudo eliminar el nivel"));
       });
   };
 
@@ -393,21 +378,9 @@ export default function NivelesPantalla() {
                   onChange={(e) => setNombre(e.target.value)}
                 />
               </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label className="text-right">Categoría</Label>
-                <Select value={categoriaId} onValueChange={setCategoriaId}>
-                  <SelectTrigger className="col-span-3">
-                    <SelectValue placeholder="Seleccionar categoría" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categorias.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id.toString()}>
-                        {cat.nombre}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <p className="text-xs text-muted-foreground">
+                Después de crear el nivel, agrégale categorías (división, años de nacimiento y cantidad) desde "Categorías por nivel".
+              </p>
             </div>
 
             <DialogFooter>
@@ -421,8 +394,8 @@ export default function NivelesPantalla() {
             <AlertDialogHeader>
               <AlertDialogTitle>¿Eliminar este nivel?</AlertDialogTitle>
               <AlertDialogDescription>
-                Esta acción no se puede deshacer. El nivel y sus asociaciones
-                serán eliminados.
+                Esta acción no se puede deshacer. Solo se puede eliminar un nivel
+                sin categorías ni deportistas.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
