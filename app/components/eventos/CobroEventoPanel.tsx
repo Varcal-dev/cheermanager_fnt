@@ -29,6 +29,8 @@ interface Linea {
   grupo: string;
   numeroFactura: string | null;
   motivo: string | null;
+  monto?: number | null;
+  convenio?: string | null;
 }
 
 interface Resultado {
@@ -58,6 +60,7 @@ export default function CobroEventoPanel({ eventoId }: { eventoId: number }) {
   const [monto, setMonto] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [vencimiento, setVencimiento] = useState("");
+  const [aplicarConvenio, setAplicarConvenio] = useState(false);
   const [vista, setVista] = useState<Resultado | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [trabajando, setTrabajando] = useState(false);
@@ -91,6 +94,7 @@ export default function CobroEventoPanel({ eventoId }: { eventoId: number }) {
         descripcion: descripcion.trim() || undefined,
         fechaVencimiento: vencimiento || undefined,
         grupoIds: seleccionados,
+        aplicarConvenio,
         simular,
       });
       if (simular) {
@@ -112,7 +116,8 @@ export default function CobroEventoPanel({ eventoId }: { eventoId: number }) {
     if (!vista) return;
     if (
       !confirm(
-        `Se generarán ${vista.totalACobrar} facturas de ${moneda(vista.montoPorDeportista)} ` +
+        `Se generarán ${vista.totalACobrar} facturas ` +
+          (aplicarConvenio ? `(base ${moneda(vista.montoPorDeportista)}, con convenio donde aplique) ` : `de ${moneda(vista.montoPorDeportista)} `) +
           `(total ${moneda(vista.valorTotal)}). ¿Continuar?`,
       )
     )
@@ -197,6 +202,20 @@ export default function CobroEventoPanel({ eventoId }: { eventoId: number }) {
         </div>
       </div>
 
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={`convenio-${eventoId}`}
+          checked={aplicarConvenio}
+          onCheckedChange={(v) => {
+            setAplicarConvenio(v === true);
+            setVista(null);
+          }}
+        />
+        <Label htmlFor={`convenio-${eventoId}`} className="font-normal">
+          Aplicar el descuento de convenio a quien lo tenga vigente
+        </Label>
+      </div>
+
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={() => llamar(true)} disabled={!formularioValido || trabajando}>
           {trabajando && !vista ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Eye className="h-4 w-4 mr-1" />}
@@ -231,7 +250,10 @@ export default function CobroEventoPanel({ eventoId }: { eventoId: number }) {
                   <TableRow key={l.personaId}>
                     <TableCell>{l.nombre}</TableCell>
                     <TableCell>{l.grupo}</TableCell>
-                    <TableCell>{mostrado.simulacion ? moneda(mostrado.montoPorDeportista) : l.numeroFactura}</TableCell>
+                    <TableCell>
+                      {mostrado.simulacion ? moneda(l.monto ?? mostrado.montoPorDeportista) : l.numeroFactura}
+                      {l.convenio && <span className="block text-xs text-muted-foreground">Convenio {l.convenio}</span>}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
