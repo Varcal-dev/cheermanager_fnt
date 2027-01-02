@@ -12,7 +12,7 @@ import { getErrorMessage } from "@/lib/api";
 import { formatCOP } from "@/app/lib/facturas-pagos";
 import { listarGrupos, type Grupo } from "@/app/lib/evaluaciones";
 import {
-  PRENDAS, crearPedido, facturarPedido, listarPedidos, tallasACsv, tallasDeGrupo,
+  PRENDAS, anularPedido, crearPedido, facturarPedido, listarPedidos, tallasACsv, tallasDeGrupo,
   type Pedido, type ResultadoFacturacion, type ResumenTallas,
 } from "@/app/lib/uniformes";
 
@@ -90,6 +90,7 @@ function Tallas({ grupos }: { grupos: Grupo[] }) {
 function Pedidos({ grupos }: { grupos: Grupo[] }) {
   const { permissions } = useUser();
   const puedeCrear = permissions.includes("crear_factura");
+  const puedeAnular = permissions.includes("anular_factura");
   const [lista, setLista] = useState<Pedido[]>([]);
   const [resultado, setResultado] = useState<ResultadoFacturacion | null>(null);
   const [form, setForm] = useState({ nombre: "", grupo: "", valor: "", cuotas: "1", vence: "" });
@@ -133,6 +134,24 @@ function Pedidos({ grupos }: { grupos: Grupo[] }) {
     }
   };
 
+  const anular = async (p: Pedido) => {
+    const motivo = window.prompt(`Motivo para anular el pedido "${p.nombre}" (se anularán sus facturas sin pagos):`);
+    if (!motivo || !motivo.trim()) return;
+    setOcupado(true);
+    try {
+      const r = await anularPedido(p.id, motivo.trim());
+      toast.success(`Pedido anulado. Facturas anuladas: ${r.facturasAnuladas}.`);
+      if (r.facturasConservadas.length > 0) {
+        toast.warn(`No se anularon ${r.facturasConservadas.length} factura(s) con pagos confirmados: ${r.facturasConservadas.join(" | ")}`, { autoClose: false });
+      }
+      cargar();
+    } catch (e) {
+      toast.error(getErrorMessage(e, "No se pudo anular el pedido"));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {puedeCrear && (
@@ -154,15 +173,16 @@ function Pedidos({ grupos }: { grupos: Grupo[] }) {
         {lista.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
             <div>
-              <div className="font-medium">{p.nombre}</div>
+              <div className="font-medium">{p.nombre}{p.estado === "ANULADO" && <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">Anulado</span>}</div>
               <div className="text-xs text-muted-foreground">
                 {p.grupo} · {formatCOP(p.valorPorDeportista)} en {p.numeroCuotas} cuota(s) · 1.ª vence {p.primerVencimiento} · {p.deportistasFacturados} facturado(s)
               </div>
             </div>
-            {puedeCrear && (
+            {p.estado !== "ANULADO" && (puedeCrear || puedeAnular) && (
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={ocupado} onClick={() => correr(p, true)}>Vista previa</Button>
-                <Button size="sm" disabled={ocupado} onClick={() => correr(p, false)}>Facturar</Button>
+                {puedeCrear && <Button variant="outline" size="sm" disabled={ocupado} onClick={() => correr(p, true)}>Vista previa</Button>}
+                {puedeCrear && <Button size="sm" disabled={ocupado} onClick={() => correr(p, false)}>Facturar</Button>}
+                {puedeAnular && <Button variant="destructive" size="sm" disabled={ocupado} onClick={() => anular(p)}>Anular</Button>}
               </div>
             )}
           </div>
