@@ -30,6 +30,13 @@ export interface Pedido {
   primerVencimiento: string;
   fechaCreacion: string;
   deportistasFacturados: number;
+  estado: "ACTIVO" | "ANULADO";
+}
+
+export interface ResultadoAnulacion {
+  pedidoId: number;
+  facturasAnuladas: number;
+  facturasConservadas: string[];
 }
 
 export interface LineaFacturacion {
@@ -71,6 +78,9 @@ export const crearPedido = (body: {
 }) => api.post<Pedido>("/api/uniformes/pedidos", body).then((r) => r.data);
 export const facturarPedido = (id: number, simular: boolean) =>
   api.post<ResultadoFacturacion>(`/api/uniformes/pedidos/${id}/facturar`, null, { params: { simular } }).then((r) => r.data);
+
+export const anularPedido = (id: number, motivo: string) =>
+  api.post<ResultadoAnulacion>(`/api/uniformes/pedidos/${id}/anular`, null, { params: { motivo } }).then((r) => r.data);
 
 /** CSV de tallas del grupo (separador ; y BOM para que Excel lo abra con tildes). */
 export const tallasACsv = (r: ResumenTallas) => {
